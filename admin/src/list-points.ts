@@ -1,6 +1,7 @@
 import type { SurveyPoint } from '../../src/shared/survey/types';
 import { buildDisplayParts, toDisplayCase } from '../../src/shared/survey/display';
 import { formatCoordPair } from '../../src/shared/survey/coordinates';
+import { DEFAULT_YEAR } from '../../src/shared/survey/years';
 import { desaGroups, groupHead, landmarkFor } from '../../src/public/state/list-model';
 import type { PointRow } from './api';
 
@@ -19,6 +20,8 @@ export function toListPoint(row: PointRow): ListPoint {
     id: row.id, nomor: s.nomor, nama: s.nama, jalur: s.jalur, alamat: s.alamat, keterangan: s.keterangan,
     tanggal: s.date, photo: '', catatan: s.catatan, latNum: lat, lonNum: lon,
     kabupaten: toDisplayCase(s.nomor.split('-')[0]),
+    // Admin records have no year field yet; every unit so far belongs to the 2026 programme.
+    tahun: DEFAULT_YEAR,
     display: buildDisplayParts(s.nomor, s.keterangan, s.lokasi_rekapan),
     koordinat, koordinatSingkat: belum ? '' : koordinat, searchText: '',
     cadangan: s.status === 'Cadangan', belum, duplikat: !!s.duplikat,

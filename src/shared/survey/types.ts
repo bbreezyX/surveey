@@ -8,6 +8,8 @@ export interface SurveyPoint extends PointFlags {
   id: string; nomor: string; nama: string; jalur: string; alamat: string;
   keterangan: string; tanggal: string; photo: string; catatan: string;
   latNum: number; lonNum: number; kabupaten: string; display: DisplayParts;
+  // Programme year (shared/survey/years.ts); the sidebar rail shows one year at a time.
+  tahun: number;
   koordinat: string; koordinatSingkat: string; searchText: string;
 }
 export type RegionFeature = Feature<Polygon | MultiPolygon, Record<string, unknown>>;

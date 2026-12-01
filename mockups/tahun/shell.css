@@ -1,0 +1,62 @@
+/* Outer page for the year-rail mockups: a switcher strip on top and the live
+   public map underneath in a same-origin frame. tahun.js injects the rail and
+   rail.css into that frame, so everything but the rail is the app as it runs
+   today, with the published points. Mockup-only; nothing here ships. */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #1b2833;
+  font-family: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.mock-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 12px;
+  color: #dbe5ee;
+  font-size: 13px;
+}
+
+.mock-bar__label {
+  margin-right: 8px;
+  color: #9fb1c1;
+  font-weight: 600;
+}
+
+.mock-bar a {
+  padding: 5px 12px;
+  border-radius: 999px;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mock-bar a:hover { background: rgba(255, 255, 255, 0.08); }
+
+.mock-bar a[aria-current="page"] {
+  background: #fee50f;
+  color: #293d50;
+}
+
+.mock-bar__note {
+  margin-left: auto;
+  color: #9fb1c1;
+}
+
+.mock-bar a:focus-visible {
+  outline: 2px solid #fee50f;
+  outline-offset: 2px;
+}
+
+#app-frame {
+  display: block;
+  width: 100%;
+  height: calc(100dvh - 40px);
+  border: 0;
+}

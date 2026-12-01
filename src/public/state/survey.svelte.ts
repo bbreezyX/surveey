@@ -4,6 +4,7 @@ import { countOfficialPoints, STATUS_LABEL } from '../../shared/survey/status';
 import { matchesStageFilter, reportReceipt, type StageFilter, type SurveyPending, type SurveyProgress, type SurveyToday } from '../../shared/survey/progress';
 import type { LastReport, ListMode, WorkMemory } from './work-memory';
 import { distanceMeters } from './nearby';
+import { initialYear, summarizeYears } from '../../shared/survey/years';
 export type SheetSnap = 'closed' | 'half' | 'full';
 const collator = new Intl.Collator('id', { numeric: true, sensitivity: 'base' });
 // How close another unit must be for a flagged pin to still count as shared. The stacks in the data are
@@ -25,6 +26,11 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
   // Replaced in place when a reconnect brings newer data, so the open region, search, filter, selected
   // point and layer switches all survive; only the points under them change.
   let dataset = $state.raw(initial), storedAt = $state(initial.storedAt ?? null);
+  // The programme year on screen (the sidebar rail). Everything below — list, counts, progress, map — sees only
+  // that year's units; the full dataset is still kept, so the rail can count every year and a link to a unit
+  // from another year can switch to it.
+  const years = $derived(summarizeYears(dataset.points));
+  let year = $state(initialYear(summarizeYears(initial.points)));
   let query = $state(''), activeRegion = $state<string | null>(null), statusFilter = $state<StatusFilter>(null), stageFilter = $state<StageFilter | null>(null), selectedNomor = $state<string | null>(null);
   let selectionOrigin = $state.raw<HTMLElement | null>(null);
   // Null until esdm.cloud answers; the map, list and popup show no build status before then.
@@ -62,7 +68,7 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
   // The same holds once no other unit is left on its pin: a partner reported and republished elsewhere frees
   // the pin, so it is this unit's alone. A partner reported on the very same pin keeps the mark, since this
   // unit must then stand somewhere else.
-  const sortedPoints = $derived([...dataset.points].sort((a, b) => collator.compare(a.nomor, b.nomor)));
+  const sortedPoints = $derived(dataset.points.filter(point => point.tahun === year).sort((a, b) => collator.compare(a.nomor, b.nomor)));
   const stackedPoints = $derived(stillStacked(sortedPoints));
   const verifiedPoints = new WeakMap<SurveyPoint, SurveyPoint>();
   let previousPoints: SurveyPoint[] = [];
@@ -106,6 +112,15 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
   return {
     layers,
     get dataset() { return dataset; }, get points() { return points; }, get regionNames() { return regionNames; },
+    get years() { return years; }, get year() { return year; },
+    // A new year starts from the province view: a kabupaten, search, filter or open unit from the previous year
+    // would name places the new year may not have.
+    set year(value: number) {
+      if (value === year) return;
+      year = value; markRecent(null); waitingFirst = false; reported = null;
+      activeRegion = null; statusFilter = null; stageFilter = null; query = ''; selectedNomor = null;
+      fitReason = 'region'; fitRevision++;
+    },
     // When the points on screen are the service worker's stored copy (ms since epoch); null when fresh.
     get storedAt() { return storedAt; },
     replaceDataset(next: SurveyDataset) {
@@ -144,11 +159,12 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
     get count() { return countOfficialPoints(visiblePoints); },
     get sheetSnap() { return sheetSnap; }, set sheetSnap(value: SheetSnap) { sheetSnap = value; },
     get panelOpen() { return sheetSnap !== 'closed'; }, set panelOpen(value: boolean) { sheetSnap = value ? 'full' : 'closed'; },
-    // A link naming a point (?nomor=) opens its kabupaten with nothing filtered out, so the point is in the list.
+    // A link naming a point (?nomor=) opens its kabupaten with nothing filtered out, so the point is in the list,
+    // in that point's year.
     openLinked(nomor: string) {
-      const point = points.find(item => item.nomor === nomor);
+      const point = dataset.points.find(item => item.nomor === nomor);
       if (!point) return false;
-      markRecent(null); activeRegion = point.kabupaten; statusFilter = null; stageFilter = null; query = ''; sheetSnap = 'closed';
+      year = point.tahun; markRecent(null); activeRegion = point.kabupaten; statusFilter = null; stageFilter = null; query = ''; sheetSnap = 'closed';
       selectedNomor = point.nomor; return true;
     },
     get sidebarCollapsed() { return sidebarCollapsed; }, set sidebarCollapsed(value: boolean) { sidebarCollapsed = value; },

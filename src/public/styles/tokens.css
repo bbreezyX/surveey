@@ -42,9 +42,13 @@
     --radius-md: 12px;
     --radius-sm: 10px;
     --radius-xs: 6px;
-    /* Wide enough for the atlas grid's two kabupaten cells and two columns of
-       unit tiles side by side. */
-    --panel-width: 392px;
+    /* The year rail: the panel's left column on desktop (YearRail.svelte). */
+    --rail-w: 78px;
+    /* 392px of content is wide enough for the atlas grid's two kabupaten
+       cells and two columns of unit tiles side by side; the rail comes on top
+       of that, so everything placed beside the panel (legend, connection
+       chip, credits) moves over with it. Phones size the sheet themselves. */
+    --panel-width: calc(392px + var(--rail-w));
     --panel-left: 20px;
     --panel-top: 20px;
     /* Figtree carries both titles and data rows: a friendly geometric voice

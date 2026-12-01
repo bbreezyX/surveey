@@ -2,6 +2,7 @@ import type { SurveyPoint, SurveyProperties, RegionFeature } from '../../shared/
 import { getPointFlags, STATUS_LABEL } from '../../shared/survey/status';
 import { buildDisplayParts, cleanKeterangan, toPengusulName } from '../../shared/survey/display';
 import { formatCoordPair } from '../../shared/survey/coordinates';
+import { parseYear } from '../../shared/survey/years';
 export function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null && !Array.isArray(value); }
 function coordinate(value: unknown, limit: number): value is number { return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= limit; }
 export function parseSurveyCollection(value: unknown): SurveyPoint[] {
@@ -20,13 +21,15 @@ export function parseSurveyCollection(value: unknown): SurveyPoint[] {
       const actual = props[key];
       if (actual !== null && actual !== undefined && actual !== '' && (typeof actual !== 'number' || !Number.isFinite(actual) || Math.abs(actual - expected) > 1e-9)) throw new Error(`Koordinat geometri dan ${key} berbeda pada ${nomor}.`);
     }
+    const tahun = parseYear(props.Tahun);
+    if (tahun === null) throw new Error(`Tahun titik ${nomor} tidak valid.`);
     const text = (key: string) => String(props[key] ?? '').trim();
     const flags = getPointFlags(props);
     const display = buildDisplayParts(nomor, props.Keterangan, props['Lokasi Rekapan']);
     const nama = toPengusulName(props['Nama Anggota']) || 'Tanpa Nama';
     const koordinat = formatCoordPair(lat, lon);
     const searchText = [nomor, display.primary, display.secondary, display.desa.replace(/\s+/g, ''), nama, text('Jalur'), text('Tanggal Dokumentasi'), text('Alamat'), text('Keterangan'), koordinat, ...Object.entries(flags).filter(([, enabled]) => enabled).map(([flag]) => STATUS_LABEL[flag as keyof typeof STATUS_LABEL].search)].join(' ').toLowerCase();
-    return { id: nomor, nomor, nama, jalur: text('Jalur'), alamat: text('Alamat'), keterangan: cleanKeterangan(props.Keterangan), tanggal: text('Tanggal Dokumentasi'), photo: text('Foto Survey Awal'), catatan: text('Catatan'), latNum: lat, lonNum: lon, kabupaten: '', display, koordinat, koordinatSingkat: flags.belum ? '' : koordinat, searchText, ...flags };
+    return { id: nomor, nomor, nama, jalur: text('Jalur'), alamat: text('Alamat'), keterangan: cleanKeterangan(props.Keterangan), tanggal: text('Tanggal Dokumentasi'), photo: text('Foto Survey Awal'), catatan: text('Catatan'), latNum: lat, lonNum: lon, kabupaten: '', tahun, display, koordinat, koordinatSingkat: flags.belum ? '' : koordinat, searchText, ...flags };
   });
 }
 function position(value: unknown): value is number[] { return Array.isArray(value) && value.length >= 2 && value.every(n => typeof n === 'number' && Number.isFinite(n)); }

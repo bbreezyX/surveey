@@ -8,7 +8,6 @@
   import { STATUS_LABEL, countOfficialPoints } from '../../shared/survey/status';
   import RegionGrid from './RegionGrid.svelte';
   import PointList from './PointList.svelte';
-  import { lambang, lambangSrcset } from '../assets/lambang';
   import Icon from './Icon.svelte';
   import NearbyList from './NearbyList.svelte';
   import ProgressSummary from './ProgressSummary.svelte';
@@ -18,11 +17,18 @@
   import ProgressSkeleton from './ProgressSkeleton.svelte';
   import TodayChip from './TodayChip.svelte';
   import LiveStatus from './LiveStatus.svelte';
+  import YearRail from './YearRail.svelte';
+  import { thumbnail } from '../map/shapes';
+  import type { RegionFeature } from '../../shared/survey/types';
   import { doneShare, STAGE_COUNT_LABEL, tallyStages, todayTally, WORK_DONE } from '../../shared/survey/progress';
   import type { ListMode } from '../state/work-memory';
   import type { Locator as GpsLocator } from '../state/locate.svelte';
   let { state, onfit, onrefresh, refreshing = false, locator }: { state: SurveyState; onfit: () => void; onrefresh: () => void; refreshing?: boolean; locator: GpsLocator } = $props();
-  let sidebar: HTMLElement, scroller: HTMLDivElement, search: HTMLInputElement, near: HTMLDivElement;
+  let sidebar: HTMLElement, scroller: HTMLDivElement, near: HTMLDivElement;
+  // Absent while an empty year hides the search row. Only read inside handlers, never by a template or an
+  // effect, so it needs no reactivity (and `state` is this component's prop, not the rune).
+  // svelte-ignore non_reactive_update
+  let search: HTMLInputElement | undefined;
   const gesture = createSheetGesture(
     () => sidebar,
     () => state.sheetSnap,
@@ -53,8 +59,15 @@
   // What the one live region (LiveStatus) says for whichever count line shows. The count lines themselves are not
   // live, and neither is the list: it used to sit in an aria-live wrapper, so each keystroke queued every
   // re-rendered row.
+  // A year announced before its units are published (mockups/tahun, B): the panel says so in place of the
+  // search, counts and list, and offers the newest year that has units. With no units in any year the plain
+  // "nothing to show" line stays.
+  const emptyYear = $derived(!state.points.length);
+  const fallbackYear = $derived(state.years.find(entry => entry.count > 0 && entry.year !== state.year)?.year ?? null);
+  const emptyOutline = $derived(emptyYear ? thumbnail(state.dataset.dissolved.features[0] as RegionFeature | undefined, [], 200, 132).path : '');
   const liveText = $derived(
-    progressView
+    emptyYear ? fallbackYear ? `Data PUTS ${state.year} belum tersedia` : 'Belum ada titik untuk ditampilkan'
+    : progressView
       ? state.stageFilter !== null && state.progress
         ? `${state.count} titik ${STAGE_COUNT_LABEL[state.stageFilter].toLowerCase()}`
         : state.activeRegion
@@ -68,7 +81,7 @@
   const latest = $derived(latestDocumentationDate(state.points.map(point => point.tanggal)));
   // Set only when the service worker answered from its stored copy (no or too slow a connection).
   const storedLabel = $derived(state.storedAt ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(state.storedAt) : '');
-  const dateLabel = $derived(latest ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(latest) : '2026');
+  const dateLabel = $derived(latest ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(latest) : '');
   async function openRegion(name: string | null, filter: StatusFilter = null, waiting = false) {
     const previous = state.activeRegion; state.openRegion(name, filter); if (waiting) state.showWaitingFirst(); await tick();
     if (waiting && scroller) {
@@ -92,6 +105,15 @@
     if (name) sidebar.querySelector<HTMLButtonElement>('.atlas-back')?.focus({ preventScroll: true });
     else [...sidebar.querySelectorAll<HTMLButtonElement>('[data-region]')].find(button => button.dataset.region === previous)?.focus({ preventScroll: true });
   }
+  // The tab keeps focus, so a keyboard reader can step on to the next year; the panel's contents slide in as
+  // they do when a kabupaten opens, and the list starts from its top.
+  async function pickYear(year: number) {
+    if (year === state.year) return;
+    state.year = year; await tick();
+    sidebar.removeAttribute('data-enter'); void sidebar.offsetWidth; sidebar.dataset.enter = 'fwd'; clearTimeout(enterTimer); enterTimer = setTimeout(() => sidebar.removeAttribute('data-enter'), 320);
+  }
+  // From the empty year's button, focus follows to the tab of the year it opened.
+  async function showYear(year: number) { await pickYear(year); sidebar.querySelector<HTMLButtonElement>(`.year-tab[aria-pressed="true"]`)?.focus({ preventScroll: true }); }
   async function collapse() { state.sidebarCollapsed = true; await tick(); document.getElementById('panel-toggle')?.focus({ preventScroll: true }); }
   // The skeleton comes back while the map asks esdm.cloud again; a second miss brings the message back. The button
   // leaves with its message, so focus moves to the Progres switch instead of falling to the page.
@@ -137,7 +159,7 @@
   onMount(() => { const observer = new ResizeObserver(measurePeek); observer.observe(sidebar); observer.observe(sidebar.querySelector('#sheet-handle')!); observer.observe(sidebar.querySelector('#panel-top')!); observer.observe(sidebar.querySelector('#panel-meta')!); observer.observe(near); window.addEventListener('resize', measurePeek); return () => { clearTimeout(enterTimer); gesture.dispose(); observer.disconnect(); window.removeEventListener('resize', measurePeek); document.documentElement.style.removeProperty('--sheet-peek'); document.documentElement.style.removeProperty('--sheet-half'); document.documentElement.style.removeProperty('--sheet-bar'); }; });
   let scrollInitialized = false;
   $effect(() => {
-    state.activeRegion; state.statusFilter; state.stageFilter; state.query; state.listMode;
+    state.activeRegion; state.statusFilter; state.stageFilter; state.query; state.listMode; state.year;
     // A new scroller already starts at zero. Writing scrollTop on its first
     // effect forced a full layout while the rest of the map was still mounting.
     if (scroller && scrollInitialized) scroller.scrollTop = 0;
@@ -172,6 +194,7 @@
   }
 </script>
 <aside id="sidebar" aria-label="Daftar titik PUTS" bind:this={sidebar} inert={state.sidebarCollapsed} data-screen={state.activeRegion ? 'items' : 'groups'}>
+  <YearRail {state} onpick={pickYear}/>
   <button id="sheet-handle" type="button" aria-controls="sidebar" aria-expanded={state.panelOpen} aria-label={state.sheetSnap === 'full' ? 'Tutup daftar titik' : state.sheetSnap === 'half' ? 'Lihat daftar lengkap' : 'Lihat daftar titik'} onclick={gesture.click} onkeydown={gesture.key} onpointerdown={gesture.down} onpointermove={gesture.move} onpointerup={gesture.up} onpointercancel={gesture.cancel} onlostpointercapture={gesture.cancel}>
     <span class="sheet-handle__grabber" aria-hidden="true"></span><span class="sheet-handle__text" aria-hidden="true">{state.sheetSnap === 'full' ? 'Tutup Daftar Titik' : state.sheetSnap === 'half' ? 'Lihat Daftar Lengkap' : state.selected && state.activeRegion ? `Lihat Daftar Titik · ${state.activeRegion}` : 'Lihat Daftar Titik'}</span>
   </button>
@@ -179,9 +202,9 @@
     {#if state.activeRegion}
       <div class="atlas-detail"><div class="atlas-detail__bar"><button class="atlas-back" type="button" aria-label="Kembali ke semua wilayah" onclick={() => openRegion(null)}><Icon name="back" size={16}/><span class="atlas-back__label">Semua Wilayah</span></button><button class="panel-collapse" type="button" aria-label="Sembunyikan daftar" onclick={collapse}><Icon name="collapse"/></button></div>
         <div class="atlas-detail__main"><div><h1>{state.activeRegion}</h1>{#if progressView && regionTally}<p><b>{regionTally.stages[WORK_DONE]}</b> dari <b>{regionTally.total}</b> titik terpasang</p>{:else}<p><b>{countOfficialPoints(regionPoints)}</b> titik<span class="atlas-detail__kec">{' '}di <b>{new Set(regionPoints.filter(p => !p.cadangan).map(p => p.display.kecamatan)).size}</b> kecamatan</span></p>{/if}</div><div class="atlas-locator" role="img" aria-label={`Letak ${state.activeRegion} di Provinsi Jambi`}><Locator regions={state.dataset.boundaries} active={state.activeRegion}/></div></div></div>
-    {:else}<div class="atlas-head"><img src={lambang} srcset={lambangSrcset} sizes="38px" alt="Lambang Provinsi Jambi" width="38" height="39" decoding="async"/><div><p class="atlas-head__org">Dinas ESDM Provinsi Jambi</p><h1 class="atlas-head__title">Sebaran PUTS 2026</h1></div><button class="panel-collapse" type="button" aria-label="Sembunyikan daftar" onclick={collapse}><Icon name="collapse"/></button></div>{/if}
+    {:else}<div class="atlas-head"><div><p class="atlas-head__org">Dinas ESDM Provinsi Jambi</p><h1 class="atlas-head__title">Sebaran PUTS {state.year}</h1></div><button class="panel-collapse" type="button" aria-label="Sembunyikan daftar" onclick={collapse}><Icon name="collapse"/></button></div>{/if}
   </div>
-  <search class="panel-search-row"><div class="panel-search"><span class="panel-search__icon"><Icon name="search" size={18}/></span><input id="list-search" type="search" aria-label="Cari titik PUTS" placeholder={state.activeRegion ? `Cari dalam ${state.activeRegion}…` : "Cari lokasi atau kabupaten…"} title="Cari titik, lokasi, kabupaten, atau koordinat" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" bind:value={state.query} bind:this={search} onfocus={() => { if (innerWidth < 960) state.panelOpen = true; }}/>{#if state.query}<button class="panel-search__clear" id="list-search-clear" type="button" aria-label="Hapus pencarian" onclick={() => { state.query = ''; search.focus({ preventScroll: true }); }}><Icon name="close" size={16}/></button>{/if}</div><button class="locate-btn" class:is-seeking={locator.status === 'seeking'} type="button" aria-label="Terdekat, titik di dekatku" title={locator.status === 'off' ? 'Tampilkan titik di dekat lokasiku' : 'Matikan lokasi'} aria-pressed={locator.status !== 'off'} onclick={locator.toggle}><Icon name="locate" size={22}/><span class="locate-btn__label">Terdekat</span></button></search>
+  {#if !emptyYear}<search class="panel-search-row"><div class="panel-search"><span class="panel-search__icon"><Icon name="search" size={18}/></span><input id="list-search" type="search" aria-label="Cari titik PUTS" placeholder={state.activeRegion ? `Cari dalam ${state.activeRegion}…` : "Cari lokasi atau kabupaten…"} title="Cari titik, lokasi, kabupaten, atau koordinat" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" bind:value={state.query} bind:this={search} onfocus={() => { if (innerWidth < 960) state.panelOpen = true; }}/>{#if state.query}<button class="panel-search__clear" id="list-search-clear" type="button" aria-label="Hapus pencarian" onclick={() => { state.query = ''; search?.focus({ preventScroll: true }); }}><Icon name="close" size={16}/></button>{/if}</div><button class="locate-btn" class:is-seeking={locator.status === 'seeking'} type="button" aria-label="Terdekat, titik di dekatku" title={locator.status === 'off' ? 'Tampilkan titik di dekat lokasiku' : 'Matikan lokasi'} aria-pressed={locator.status !== 'off'} onclick={locator.toggle}><Icon name="locate" size={22}/><span class="locate-btn__label">Terdekat</span></button></search>{/if}
   <!-- Under the search so the phone sheet's peek carries the nearest unit, not just the search field. -->
   <div class="sheet-near" bind:this={near}><NearbyList {state} {locator}/></div>
   <div class="panel-meta" id="panel-meta">
@@ -193,12 +216,12 @@
          of a sentence the share went unread, a separate "% selesai" read as any stage, and one label for
          both figures keeps "terpasang" from repeating. The stage bar sits right under them, so its green
          run is that share; the list below keeps only the legend. -->
-    {#if !state.query}<div class="list-mode" data-mode={state.listMode} role="group" aria-label="Tampilan daftar">
+    {#if !state.query && !emptyYear}<div class="list-mode" data-mode={state.listMode} role="group" aria-label="Tampilan daftar">
       <span class="list-mode__thumb" aria-hidden="true"></span>
       <button type="button" aria-pressed={state.listMode === 'sebaran'} onclick={() => pickMode('sebaran')}><span>Sebaran</span></button>
       <button type="button" aria-pressed={state.listMode === 'progres'} onclick={() => pickMode('progres')}><span>Progres</span>{#if provinceTally && state.listMode === 'sebaran'}<span class="list-mode__share">{doneShare(provinceTally)}%</span>{/if}</button>
     </div>{/if}
-    {#if progressView}
+    {#if !emptyYear}{#if progressView}
       {#if !state.activeRegion}<div class="atlas-summary atlas-summary--total atlas-summary--progress"><div class="progress-total__top"><span aria-hidden="true">Titik Terpasang</span>{#if today?.list.length}<TodayChip {state} list={today.list}/>{/if}</div><p class="atlas-total atlas-total--progress">{#if provinceTally}<span class="visually-hidden">{provinceTally.stages[WORK_DONE]} dari {provinceTally.total} titik terpasang, {doneShare(provinceTally)}%</span><span class="progress-total__count" aria-hidden="true"><b class="atlas-total__num">{provinceTally.stages[WORK_DONE]}</b><span class="progress-total__of">/{provinceTally.total}</span></span><b class="progress-total__pct" aria-hidden="true">{doneShare(provinceTally)}<small>%</small></b>{:else if state.progressFailed}<span class="progress-total__count" aria-hidden="true"><b class="atlas-total__num is-none">–</b><span class="progress-total__of">/{countOfficialPoints(state.points)}</span></span>{:else}<span class="visually-hidden">Memuat progres dari esdm.cloud…</span><span class="progress-total__count" aria-hidden="true"><span class="skel skel--total"></span><span class="progress-total__of">/{countOfficialPoints(state.points)}</span></span><span class="skel skel--pct" aria-hidden="true"></span>{/if}</p>{#if provinceTally}<StageBar tally={provinceTally}/>{:else if !state.progressFailed}<span class="skel skel--bar" aria-hidden="true"></span>{/if}</div>{/if}
     {:else if state.activeRegion}
       {#if filterFlags.length}<div class="atlas-pills" role="group" aria-label="Saring menurut status">
@@ -210,9 +233,9 @@
         {/each}
       </div>{/if}<p class="atlas-hint" class:is-generic={!state.query && !state.statusFilter}>{state.query || state.statusFilter ? summary : 'Pilih nomor titik untuk melihatnya di peta.'}</p>
     {:else if state.query}<p class="atlas-summary">{state.count} titik cocok di {new Set(state.visiblePoints.map(point => point.kabupaten)).size} kabupaten</p>
-    {:else}<div class="atlas-summary atlas-summary--total"><p class="atlas-total"><b class="atlas-total__num">{state.count}</b><span class="atlas-total__label"><span>Titik PUTS</span><span>di <b>{state.regionNames.length}</b> kabupaten/kota</span></span></p><button id="fit-map" type="button" class="atlas-fit" aria-label="Lihat semua" title="Tampilkan semua titik di peta" onclick={onfit}><Icon name="fit" size={16}/><span>Lihat Semua</span></button></div>{/if}
+    {:else}<div class="atlas-summary atlas-summary--total"><p class="atlas-total"><b class="atlas-total__num">{state.count}</b><span class="atlas-total__label"><span>Titik PUTS</span><span>di <b>{state.regionNames.length}</b> kabupaten/kota</span></span></p><button id="fit-map" type="button" class="atlas-fit" aria-label="Lihat semua" title="Tampilkan semua titik di peta" onclick={onfit}><Icon name="fit" size={16}/><span>Lihat Semua</span></button></div>{/if}{/if}
   </div>
   <LiveStatus text={liveText}/>
-  <div class="sidebar-scroll" bind:this={scroller} onscroll={syncScroll}><div id="list-data">{#if !state.points.length}<p class="list-empty">Belum ada titik untuk ditampilkan.</p>{:else if progressView}{#if !state.progress}{#if state.progressFailed}<div class="panel-empty progress-failed" role="status"><p class="panel-empty__title">Gagal memuat progres</p><p>esdm.cloud tidak merespons. Peta tetap berjalan dan mencoba lagi otomatis.</p><div class="panel-empty__actions"><button type="button" onclick={retryProgress}>Coba lagi</button></div></div>{:else}<ProgressSkeleton {state}/>{/if}{:else if state.activeRegion}<WorkList {state} progress={state.progress} openWaiting={state.waitingFirst}/>{:else}<ProgressSummary {state} progress={state.progress} onopen={(name, waiting) => openRegion(name, null, waiting)} todaySteps={today?.steps}/><ProgressGrid {state} progress={state.progress} onopen={name => openRegion(name)} todayIn={today?.byRegion}/>{/if}{:else if !state.activeRegion && !state.query}<RegionGrid {state} onopen={openRegion}/>{:else}<PointList {state}/>{/if}</div></div>
-  <p class="sidebar-footer"><span class="sidebar-footer__title">Survey Lapangan &amp; Pelaksanaan</span><span class="sidebar-footer__meta">s.d. {dateLabel} · Dinas ESDM Jambi</span>{#if storedLabel}<span class="sidebar-footer__stored" role="status">Data tersimpan {storedLabel} — koneksi lemah atau terputus. <button type="button" onclick={() => { if (!refreshing) onrefresh(); }} aria-disabled={refreshing}>{refreshing ? 'Memperbarui…' : 'Perbarui'}</button></span>{/if}</p>
+  <div class="sidebar-scroll" class:is-empty-year={emptyYear} bind:this={scroller} onscroll={syncScroll}><div id="list-data">{#if emptyYear}{#if fallbackYear}<div class="panel-empty year-empty"><svg class="year-empty__map" viewBox="0 0 200 132" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d={emptyOutline}/></svg><p class="panel-empty__title">Data PUTS {state.year} belum tersedia</p><p>Titik akan ditampilkan setelah lokasi ditetapkan.</p><div class="panel-empty__actions"><button type="button" onclick={() => showYear(fallbackYear!)}>Lihat sebaran {fallbackYear}</button></div></div>{:else}<p class="list-empty">Belum ada titik untuk ditampilkan.</p>{/if}{:else if progressView}{#if !state.progress}{#if state.progressFailed}<div class="panel-empty progress-failed" role="status"><p class="panel-empty__title">Gagal memuat progres</p><p>esdm.cloud tidak merespons. Peta tetap berjalan dan mencoba lagi otomatis.</p><div class="panel-empty__actions"><button type="button" onclick={retryProgress}>Coba lagi</button></div></div>{:else}<ProgressSkeleton {state}/>{/if}{:else if state.activeRegion}<WorkList {state} progress={state.progress} openWaiting={state.waitingFirst}/>{:else}<ProgressSummary {state} progress={state.progress} onopen={(name, waiting) => openRegion(name, null, waiting)} todaySteps={today?.steps}/><ProgressGrid {state} progress={state.progress} onopen={name => openRegion(name)} todayIn={today?.byRegion}/>{/if}{:else if !state.activeRegion && !state.query}<RegionGrid {state} onopen={openRegion}/>{:else}<PointList {state}/>{/if}</div></div>
+  <p class="sidebar-footer"><span class="sidebar-footer__title">Survey Lapangan &amp; Pelaksanaan</span><span class="sidebar-footer__meta">{dateLabel ? `s.d. ${dateLabel} · ` : ''}Dinas ESDM Jambi</span>{#if storedLabel}<span class="sidebar-footer__stored" role="status">Data tersimpan {storedLabel} — koneksi lemah atau terputus. <button type="button" onclick={() => { if (!refreshing) onrefresh(); }} aria-disabled={refreshing}>{refreshing ? 'Memperbarui…' : 'Perbarui'}</button></span>{/if}</p>
 </aside>

@@ -108,19 +108,14 @@ body.is-sidebar-collapsed #sidebar {
     }
 }
 
-/* Header, overview: the office and the map's name beside the lambang. */
+/* Header, overview: the office and the map's name. The lambang sits at the
+   top of the year rail beside it. */
 .atlas-head {
     display: grid;
-    grid-template-columns: 38px minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 12px;
     padding: 16px 12px 14px 18px;
-}
-
-.atlas-head img {
-    display: block;
-    width: 38px;
-    height: auto;
 }
 
 .atlas-head__org {
@@ -1729,4 +1724,300 @@ body.is-data-unavailable .atlas-summary {
     .user-dot::after {
         animation: none;
     }
+}
+
+/* ---------- Year rail (desktop) ----------
+   The panel's left column (mockups/tahun, B): the lambang, then a tab per
+   programme year, newest first. Pale slate like the map chrome, so the white
+   content reads as the page and the column as its spine. The chosen tab is
+   white and runs over the column's edge into the content, with the two
+   inverse corners a folder tab has where it joins its page, as a browser's
+   open tab joins its page; that join, not a bar, marks the choice. The
+   column's edge line follows the tab's outline round the join instead of
+   stopping at it, so the edge never reads as broken. Phones have the masthead
+   and the sheet instead, so the column is desktop only. */
+.year-rail {
+    display: none;
+}
+
+@media (min-width: 960px) {
+    #sidebar {
+        padding-left: var(--rail-w);
+    }
+
+    .year-rail {
+        position: absolute;
+        inset: 0 auto 0 0;
+        z-index: 1;
+        width: var(--rail-w);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 16px 0 16px 8px;
+        overflow-y: auto;
+        scrollbar-width: none;
+        /* The edge line is painted in the background, not as a border: a
+           scroll container clips its children at the border, so the chosen
+           tab could never cover a border where it runs into the page. */
+        background:
+            linear-gradient(var(--hairline-strong) 0 0) 100% 0 / 1px 100% no-repeat,
+            var(--atlas-paper);
+    }
+}
+
+.year-rail__mark {
+    display: block;
+    flex: none;
+    width: 36px;
+    height: auto;
+    /* Centred over the tabs' contents, which keep 8px clear of the panel
+       edge. */
+    align-self: center;
+    margin: 4px 8px 12px 0;
+}
+
+.year-tab {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    padding: 10px 8px 10px 0;
+    border: 0;
+    border-radius: 16px 0 0 16px;
+    background: transparent;
+}
+
+.year-tab__map {
+    display: block;
+    width: 46px;
+    height: 34px;
+    margin-bottom: 2px;
+}
+
+/* The province as the atlas cells draw a kabupaten; at this size the units
+   read best as plain ink dots. A year with none yet keeps a dashed outline. */
+.year-tab__shape {
+    fill: #e5ecf2;
+    stroke: #8ea2b5;
+    stroke-width: 0.8;
+    stroke-linejoin: round;
+}
+
+.year-tab__dots {
+    fill: var(--ink);
+}
+
+.year-tab.is-empty .year-tab__shape {
+    fill: var(--surface);
+    stroke: var(--atlas-edge);
+    stroke-dasharray: 3 2;
+}
+
+.year-tab__year {
+    font-size: 14px;
+    font-weight: 750;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+
+.year-tab__meta {
+    color: var(--muted-2);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+/* The white tab. Where anchor positioning works it is one element tethered
+   to the chosen year (YearRail.svelte draws it after the tabs), so a new
+   choice slides it, join and all, from one year to the other. Elsewhere the
+   chosen tab paints itself and the change is instant. Its hairline runs on
+   three sides, open towards the page. */
+.year-rail__thumb {
+    position: absolute;
+    z-index: 0;
+    display: none;
+    pointer-events: none;
+}
+
+.year-tab[aria-pressed="true"] {
+    anchor-name: --year-on;
+}
+
+:is(.year-rail__thumb, .year-tab[aria-pressed="true"]) {
+    border: 1px solid var(--hairline-strong);
+    border-right: 0;
+    border-radius: 16px 0 0 16px;
+    background: var(--surface);
+}
+
+/* The inverse corners. Each is a transparent square whose hairline traces
+   the curve from the tab's edge to the column's edge line, filled white
+   outside the curve by its own shadow. They sit 1px into the tab (offsets
+   from inside its border), so each curve starts on the tab's hairline and
+   ends on the column's. */
+:is(.year-rail__thumb, .year-tab[aria-pressed="true"])::before,
+:is(.year-rail__thumb, .year-tab[aria-pressed="true"])::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    /* Border included: a 17px square under a 16px curve left a 1px straight
+       stub at each end, and the curve landed 1px off the lines it joins. */
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    border-right: 1px solid var(--hairline-strong);
+    pointer-events: none;
+}
+
+:is(.year-rail__thumb, .year-tab[aria-pressed="true"])::before {
+    top: -16px;
+    border-bottom: 1px solid var(--hairline-strong);
+    border-bottom-right-radius: 16px;
+    box-shadow: 6px 6px 0 6px var(--surface);
+}
+
+:is(.year-rail__thumb, .year-tab[aria-pressed="true"])::after {
+    bottom: -16px;
+    border-top: 1px solid var(--hairline-strong);
+    border-top-right-radius: 16px;
+    box-shadow: 6px -6px 0 6px var(--surface);
+}
+
+@supports (position-anchor: --year-on) {
+    .year-rail__thumb {
+        display: block;
+        position-anchor: --year-on;
+        top: anchor(top);
+        right: anchor(right);
+        bottom: anchor(bottom);
+        left: anchor(left);
+    }
+
+    .year-tab[aria-pressed="true"] {
+        border: 0;
+        background: transparent;
+    }
+
+    .year-tab[aria-pressed="true"]::before,
+    .year-tab[aria-pressed="true"]::after {
+        content: none;
+    }
+}
+
+/* The same clock as the panel's own slide (#sidebar, 340ms). Browsers that
+   anchor but cannot animate anchor() move the tab straight to the year. */
+@media (prefers-reduced-motion: no-preference) {
+    .year-rail__thumb {
+        transition: inset 340ms var(--ease-out);
+    }
+}
+
+/* Forced colours drop the backgrounds, and the join with them; an outline in
+   the system highlight colour keeps the choice visible there. */
+@media (forced-colors: active) {
+    .year-tab[aria-pressed="true"] {
+        outline: 2px solid Highlight;
+        outline-offset: -4px;
+    }
+}
+
+.year-tab:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: -3px;
+}
+
+@media (hover: hover) {
+    .year-tab[aria-pressed="false"]:hover {
+        background: rgba(255, 255, 255, 0.6);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .year-tab {
+        transition: background-color var(--dur, 160ms) var(--ease-out);
+    }
+}
+
+/* Beside the rail the list meets the header with no line at all. The
+   hairline and the scroll shade both ran up to the panel's left edge, where
+   the chosen tab joins the page, and read as slicing the tab. Instead the
+   list's top edge dissolves into the white as it scrolls: the fade grows from
+   nothing over the first 40px of scrolling, so at rest the first row is
+   whole, and header and list stay one page for the tab to join. Browsers
+   without scroll-driven animations keep the shade, faded in from the left. */
+@property --list-fade {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@keyframes list-fade {
+    to {
+        --list-fade: 40px;
+    }
+}
+
+@media (min-width: 960px) {
+    .sidebar-scroll:has(.atlas-grid) {
+        border-top: 0;
+    }
+
+    @supports (animation-timeline: scroll()) {
+        .sidebar-scroll:has(.atlas-grid) {
+            mask:
+                linear-gradient(#000 0 0) no-clip subtract,
+                linear-gradient(#000, transparent) 0 0 / 100% var(--list-fade) no-repeat no-clip;
+            animation: list-fade linear both;
+            animation-timeline: scroll(self block);
+            animation-range: 0 40px;
+        }
+
+        .sidebar-scroll:has(.atlas-grid)::before {
+            display: none;
+        }
+    }
+
+    @supports not (animation-timeline: scroll()) {
+        .sidebar-scroll:has(.atlas-grid)::before {
+            mask-image: linear-gradient(to right, transparent, #000 24px);
+        }
+    }
+}
+
+/* A year announced before its units are published: the province outline
+   still waiting for its dots, over the usual empty-state copy, in the middle
+   of the space the list would fill. The deeper bottom padding lifts it a
+   little above true centre, where a block of text reads as centred. */
+.sidebar-scroll.is-empty-year {
+    display: flex;
+    flex-direction: column;
+}
+
+.sidebar-scroll.is-empty-year > #list-data {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.year-empty {
+    padding: 24px 24px 64px;
+}
+
+.year-empty__map {
+    display: block;
+    width: 200px;
+    height: 132px;
+    margin: 0 auto 20px;
+}
+
+.year-empty__map path {
+    fill: var(--frost);
+    stroke: var(--atlas-edge);
+    stroke-width: 1.4;
+    stroke-dasharray: 5 4;
+    stroke-linejoin: round;
 }

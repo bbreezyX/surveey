@@ -176,6 +176,32 @@ test('restores keyboard focus across region and sidebar navigation', async ({ pa
   await page.locator('#panel-toggle').click(); await expect(page.getByRole('searchbox')).toBeFocused();
 });
 
+// 2027 is announced before any of its units are published: the rail offers it, and choosing it says so in the
+// panel instead of showing an empty list, until the reader goes back.
+test('switches the desktop panel between programme years from the year rail', async ({ page }) => {
+  await page.goto('/');
+  const sidebar = page.locator('#sidebar'), rail = page.getByRole('group', { name: 'Pilih tahun sebaran' });
+  const current = rail.getByRole('button', { name: /^2026/ }), next = rail.getByRole('button', { name: /^2027/ });
+  await expect(current).toHaveAttribute('aria-pressed', 'true'); await expect(current).toContainText('500 Titik');
+  // An empty year shows only its number; the "no units yet" is for screen readers.
+  await expect(next).toHaveAccessibleName(/^2027.*belum ada titik/);
+  await expect(page.locator('.atlas-total__num')).toHaveText('500');
+  // From the keyboard, as Safari never focuses a clicked button: the tab must keep focus after the panel swaps.
+  await next.focus(); await page.keyboard.press('Enter');
+  await expect(next).toHaveAttribute('aria-pressed', 'true'); await expect(next).toBeFocused();
+  await expect(sidebar.getByRole('heading', { name: 'Sebaran PUTS 2027' })).toBeVisible();
+  // The live region says the same sentence, so look inside the empty state itself.
+  await expect(sidebar.locator('.year-empty').getByText('Data PUTS 2027 belum tersedia')).toBeVisible();
+  await expect(page.getByRole('searchbox')).toHaveCount(0); await expect(page.locator('.map-legend')).toBeHidden();
+  await expect(page).toHaveTitle(/PUTS 2027/);
+  await page.getByRole('button', { name: 'Lihat sebaran 2026' }).click();
+  await expect(current).toBeFocused(); await expect(current).toHaveAttribute('aria-pressed', 'true');
+  await expect(sidebar.getByRole('heading', { name: 'Sebaran PUTS 2026' })).toBeVisible();
+  await expect(page.locator('.atlas-total__num')).toHaveText('500');
+  // Phones keep the masthead and sheet; the rail is a desktop column.
+  await page.setViewportSize({ width: 390, height: 844 }); await expect(rail).toBeHidden();
+});
+
 test('loads map when optional documentation dates are malformed', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   const data = JSON.parse(readFileSync('data/points.geojson', 'utf8'));

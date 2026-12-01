@@ -1,0 +1,346 @@
+/* Injected into the live map by tahun.js. Only the rail, the 2027 empty state
+   and the space the rail needs are drawn here; every colour, radius and easing
+   is a token from src/public/styles/tokens.css, so the rail reads as part of
+   the panel and the map chrome rather than something laid on top. */
+
+.yr-rail {
+    font-family: var(--font-ui);
+    color: var(--ink);
+}
+
+.yr {
+    position: relative;
+    margin: 0;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+.yr:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+}
+
+.yr__year {
+    font-size: 14px;
+    font-weight: 750;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+
+.yr__meta {
+    color: var(--muted-2);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+/* The province small, as the atlas cells draw a kabupaten: pale slate with
+   the units dotted in. A year with no units yet keeps only its outline. */
+.yr__map {
+    display: block;
+}
+
+.yr-shape {
+    fill: #e5ecf2;
+    stroke: #8ea2b5;
+    stroke-width: 1;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.yr-dots circle {
+    fill: var(--ink);
+}
+
+.yr--empty .yr-shape {
+    fill: var(--surface);
+    stroke: var(--atlas-edge);
+    stroke-dasharray: 3 2;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .yr,
+    .yr__tile {
+        transition:
+            background-color var(--dur, 160ms) var(--ease-out),
+            border-color var(--dur, 160ms) var(--ease-out);
+    }
+}
+
+/* ---------- A · Rel penuh: Google Maps' rail at the window edge ---------- */
+
+html[data-mock="a"] {
+    --rail-w: 84px;
+    --panel-left: calc(var(--rail-w) + 16px);
+}
+
+.yr-rail--a {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 24;
+    width: var(--rail-w);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: var(--panel-top) 0;
+    background: var(--surface);
+    border-right: 1px solid var(--hairline-strong);
+    box-shadow: 1px 0 14px rgba(20, 38, 53, 0.18);
+}
+
+.yr-rail--a .yr {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    width: 76px;
+    padding: 6px 0 8px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+}
+
+.yr-rail--a .yr__tile {
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 46px;
+    margin-bottom: 2px;
+    border: 2px solid transparent;
+    border-radius: 13px;
+    background: var(--atlas-paper);
+}
+
+.yr-rail--a .yr__map {
+    width: 48px;
+    height: 36px;
+}
+
+.yr-rail--a .yr[aria-pressed="true"] .yr__tile {
+    border-color: var(--ink);
+    background: var(--blue-tint);
+}
+
+@media (hover: hover) {
+    .yr-rail--a .yr[aria-pressed="false"]:hover .yr__tile {
+        border-color: var(--atlas-edge);
+    }
+}
+
+/* ---------- B · Rel di panel: a spine inside the one floating card ---------- */
+
+html[data-mock="b"] {
+    --rail-w: 78px;
+}
+
+html[data-mock="b"] #sidebar {
+    width: calc(var(--panel-width) + var(--rail-w));
+    padding-left: var(--rail-w);
+}
+
+/* The lambang moves to the top of the spine; the header keeps the office and
+   the map's name. */
+html[data-mock="b"] .atlas-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-left: 16px;
+}
+
+html[data-mock="b"] .atlas-head > img {
+    display: none;
+}
+
+html[data-mock="b"] .atlas-detail {
+    padding-left: 12px;
+}
+
+.yr-rail--b {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 1;
+    width: var(--rail-w);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 16px 0 16px 8px;
+    background: var(--atlas-paper);
+    border-right: 1px solid var(--hairline-strong);
+}
+
+.yr-rail__mark {
+    display: grid;
+    place-items: center;
+    height: 44px;
+    margin: 0 8px 10px 0;
+}
+
+.yr-rail__mark img {
+    display: block;
+    width: 36px;
+    height: auto;
+}
+
+/* The chosen tab is white and runs over the spine's edge into the content,
+   with the two inverse corners a folder tab has where it joins its page. Its
+   left edge carries an ink bar, so the choice does not rest on the white
+   alone. */
+.yr-rail--b .yr {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    margin-right: -1px;
+    padding: 10px 8px 10px 0;
+    border: 0;
+    border-left: 3px solid transparent;
+    border-radius: 16px 0 0 16px;
+    background: transparent;
+}
+
+.yr-rail--b .yr__tile {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 34px;
+    margin-bottom: 2px;
+}
+
+.yr-rail--b .yr__map {
+    width: 46px;
+    height: 34px;
+}
+
+.yr-rail--b .yr[aria-pressed="true"] {
+    border-left-color: var(--ink);
+    background: var(--surface);
+}
+
+.yr-rail--b .yr[aria-pressed="true"]::before,
+.yr-rail--b .yr[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    width: 16px;
+    height: 16px;
+    pointer-events: none;
+}
+
+.yr-rail--b .yr[aria-pressed="true"]::before {
+    top: -16px;
+    border-bottom-right-radius: 16px;
+    box-shadow: 6px 6px 0 6px var(--surface);
+}
+
+.yr-rail--b .yr[aria-pressed="true"]::after {
+    bottom: -16px;
+    border-top-right-radius: 16px;
+    box-shadow: 6px -6px 0 6px var(--surface);
+}
+
+.yr-rail--b .yr:focus-visible {
+    outline-offset: -3px;
+}
+
+@media (hover: hover) {
+    .yr-rail--b .yr[aria-pressed="false"]:hover {
+        background: rgba(255, 255, 255, 0.6);
+    }
+}
+
+/* ---------- C · Tab indeks: an atlas's thumb index on the panel edge ---------- */
+
+.yr-rail--c {
+    position: absolute;
+    top: calc(var(--panel-top) + 22px);
+    left: calc(var(--panel-left) + var(--panel-width) - 16px);
+    /* Under the panel (22), so each tab comes out from behind its page. */
+    z-index: 21;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition:
+        transform 340ms var(--ease-out),
+        opacity 240ms var(--ease-out);
+}
+
+body.is-sidebar-collapsed .yr-rail--c {
+    transform: translateX(calc(-1 * (var(--panel-width) + 2 * var(--panel-left) + 100px)));
+    opacity: 0;
+    pointer-events: none;
+}
+
+.yr-rail--c .yr {
+    display: grid;
+    justify-items: start;
+    width: 100px;
+    padding: 9px 20px 10px 28px;
+    border: 1px solid var(--atlas-edge);
+    border-left: 0;
+    border-radius: 0 14px 14px 0;
+    background: var(--ctl-surface);
+    box-shadow: var(--ctl-shadow);
+    color: var(--ink-soft);
+    text-align: left;
+}
+
+.yr-rail--c .yr__year {
+    font-size: 16px;
+}
+
+/* The open year is white like the page it belongs to, and carries a blue
+   edge, so the choice does not rest on the white alone. */
+.yr-rail--c .yr[aria-pressed="true"] {
+    border-color: var(--surface);
+    background: var(--surface);
+    color: var(--ink);
+}
+
+.yr-rail--c .yr[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    top: 10px;
+    right: 7px;
+    bottom: 10px;
+    border-right: 3px solid var(--blue);
+    border-radius: 2px;
+}
+
+@media (hover: hover) {
+    .yr-rail--c .yr[aria-pressed="false"]:hover {
+        border-color: var(--ink);
+        background: var(--ctl-surface-hover);
+    }
+}
+
+/* ---------- 2027: a year with no units yet ---------- */
+
+.yr-empty {
+    display: none;
+}
+
+html[data-year="2027"] #sidebar :is(.panel-search-row, .sheet-near, .panel-meta, #list-data) {
+    display: none;
+}
+
+html[data-year="2027"] .yr-empty {
+    display: block;
+    padding-top: 44px;
+}
+
+html[data-year="2027"] .map-legend {
+    display: none;
+}
+
+.yr-empty__map {
+    display: block;
+    width: 200px;
+    height: 132px;
+    margin: 0 auto 20px;
+}
+
+.yr-empty__map .yr-shape {
+    fill: var(--frost);
+    stroke: var(--atlas-edge);
+    stroke-width: 1.4;
+    stroke-dasharray: 5 4;
+}
