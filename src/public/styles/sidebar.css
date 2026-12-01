@@ -1960,6 +1960,16 @@ body.is-data-unavailable .atlas-summary {
     }
 }
 
+@keyframes list-fade-to-head {
+    50% {
+        --list-fade: 36px;
+    }
+
+    to {
+        --list-fade: 0px;
+    }
+}
+
 @media (min-width: 960px) {
     .sidebar-scroll:has(.atlas-grid) {
         border-top: 0;
@@ -1977,6 +1987,27 @@ body.is-data-unavailable .atlas-summary {
 
         .sidebar-scroll:has(.atlas-grid)::before {
             display: none;
+        }
+
+        /* The progress list has a sticky "Semua Wilayah" head under its
+           stage summary. A fade held at 40px dissolved the top of that navy
+           bar into white once it stuck, so here the fade lives only while
+           the summary scrolls away: it follows the summary's exit, peaks
+           halfway and is gone by the time the head reaches the top, where
+           the bar itself is the edge. 36px at the midpoint keeps clear of
+           the head even at the summary's shortest (78px, legend only); a
+           taller one, with its waiting row, fades more slowly. Where the
+           named timeline can't resolve, the animation stays inactive and the
+           list simply has no fade, never a faded head. */
+        .sidebar-scroll:has(.atlas-grid):has(.progress-sum + .progress-grid-head) {
+            timeline-scope: --progress-sum;
+            animation-name: list-fade-to-head;
+            animation-timeline: --progress-sum;
+            animation-range: exit 0% exit 100%;
+        }
+
+        .progress-sum:has(+ .progress-grid-head) {
+            view-timeline: --progress-sum block;
         }
     }
 
