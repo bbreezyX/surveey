@@ -120,6 +120,29 @@ th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom
 th { font-weight: 650; }
 /* Row labels ("Alamat lengkap") break between words only; long values take the rest. */
 tbody th { width: 1%; overflow-wrap: normal; }
+/* Lama → Baru comparisons. With auto layout, `overflow-wrap: anywhere` drops each column's
+   min-content to one character, so a long Catatan claimed the width and squeezed a short
+   coordinate into a digit-per-line column. A fixed layout gives Lama and Baru equal halves of
+   what the label leaves, so old and new values line up for comparison whatever their length;
+   break-word still wraps long tokens but no longer shrinks the column. */
+.diff-table { table-layout: fixed; }
+.diff-table__label { width: 9.5em; }
+.diff-table th, .diff-table td { overflow-wrap: break-word; }
+.diff-table td { font-variant-numeric: tabular-nums; }
+/* On a phone-width sheet three columns leave Lama/Baru about 90px each and words split
+   mid-syllable. Below that width (measured on the wrapper, not the viewport, so the desktop
+   side panel decides for itself) each row becomes a card: the label spans the top, old and
+   new sit side by side under small captions that replace the hidden column headers. */
+.table-wrap:has(> .diff-table) { container-type: inline-size; }
+@container (width < 26rem) {
+  .diff-table colgroup, .diff-table thead { display: none; }
+  .diff-table, .diff-table tbody { display: block; }
+  .diff-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; padding: 9px 0; border-bottom: 1px solid var(--divider); }
+  .diff-table th, .diff-table td { width: auto; padding: 0; border: 0; }
+  .diff-table tbody th { grid-column: 1 / -1; }
+  .diff-table td::before { content: "Lama"; display: block; font-size: 11.5px; font-weight: 600; color: var(--muted-2); }
+  .diff-table td + td::before { content: "Baru"; }
+}
 
 .badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 6px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap; }
 .badge::before { content: ""; width: 9px; height: 9px; border-radius: 50%; flex: none; }

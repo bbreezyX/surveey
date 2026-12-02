@@ -158,7 +158,7 @@
     </fieldset>
     <fieldset disabled={editor.busy}><legend>Tinjau Perubahan</legend>
       {#if editor.changed.length || predictedNomor}
-        <div class="table-wrap"><table><thead><tr><th scope="col">Data</th><th scope="col">Lama</th><th scope="col">Baru</th></tr></thead><tbody>
+        <div class="table-wrap"><table class="diff-table"><colgroup><col class="diff-table__label"><col><col></colgroup><thead><tr><th scope="col">Data</th><th scope="col">Lama</th><th scope="col">Baru</th></tr></thead><tbody>
           {#if predictedNomor && predictedNomor !== detail.state.nomor}<tr><th scope="row">Nomor (Otomatis)</th><td>{detail.state.nomor}</td><td>{predictedNomor}</td></tr>{/if}
           {#each editor.changed as key}{#if key !== 'nomor' || !predictedNomor}<tr><th scope="row">{pointFieldLabel(key)}</th><td>{formatPointFieldValue(key, detail.state[key as keyof PointState])}</td><td>{formatPointFieldValue(key, edit[key as keyof PointState])}</td></tr>{/if}{/each}
         </tbody></table></div>
