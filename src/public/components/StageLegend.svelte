@@ -2,11 +2,11 @@
   import { STAGE_COUNT_LABEL, workBadgeSvg, type StageFilter, type StageTally } from '../../shared/survey/progress';
   // The pin badges with their counts under the stage bar, so a stage is read by its drawing and number,
   // never by the shade of blue alone. today: steps recorded today per stage, shown as "+n" after the count.
-  // Stage 3 (Tiang selesai, awaiting night photo for Lampu) only takes a row when any unit sits there or moved
-  // there today, keeping the two-column legend balanced when poles and lamps are accepted together.
+  // Stage 3 (Tiang selesai, awaiting night photo for Lampu) only takes a row when any unit sits there (or is
+  // actively filtered), keeping the two-column legend balanced when poles and lamps are accepted together.
   // When onselect is supplied, each legend row doubles as a map/list stage filter with zero extra vertical height.
   let { tally, tight = false, today = null, active = null, onselect }: { tally: StageTally; tight?: boolean; today?: readonly number[] | null; active?: StageFilter | null; onselect?: (stage: StageFilter) => void } = $props();
-  const visibleSteps = $derived(([4, 3, 2, 1, 0] as const).filter(stage => stage !== 3 || tally.stages[3] > 0 || (today?.[3] ?? 0) > 0 || active === 3));
+  const visibleSteps = $derived(([4, 3, 2, 1, 0] as const).filter(stage => stage !== 3 || tally.stages[3] > 0 || active === 3));
 </script>
 <ul class="stage-legend" class:stage-legend--tight={tight} class:is-interactive={!!onselect} class:has-active={active !== null}>
   {#each visibleSteps as stage (stage)}
