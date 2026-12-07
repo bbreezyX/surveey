@@ -1125,15 +1125,26 @@ body.is-sidebar-collapsed .map-legend {
         z-index: 22;
         pointer-events: none;
         will-change: transform, opacity;
+        /* This rule is the closed state, so its timing is the exit: the card
+           leaves the way it came, in about two thirds of the time. It
+           accelerates out rather than reusing --popup-ease, whose steep
+           start had the card at 20% opacity after 70ms, which still read
+           as a cut. MapView keeps the point and display:block until this
+           ends. `visibility` rides along because closing lifts the sheet to
+           half, and is-panel-open hides the card at once otherwise. */
         transition:
-            transform 0.38s var(--popup-ease),
-            opacity 0.32s var(--popup-ease);
+            transform 0.24s cubic-bezier(0.4, 0, 1, 1),
+            opacity 0.24s cubic-bezier(0.4, 0, 1, 1),
+            visibility 0.24s;
     }
 
     body.is-popup-open .ol-popup {
         transform: translate3d(0, 0, 0) scale(1) !important;
         opacity: 1;
         pointer-events: auto;
+        transition:
+            transform 0.38s var(--popup-ease),
+            opacity 0.32s var(--popup-ease);
     }
 
     /* The card scrolls; the inner content must not nest its own scroller */
@@ -2545,6 +2556,10 @@ body.is-sidebar-collapsed .map-legend {
 
 @media (prefers-reduced-motion: reduce) and (max-width: 959px) {
     .ol-popup {
+        transition: opacity 0.2s ease-in, visibility 0.2s;
+    }
+
+    body.is-popup-open .ol-popup {
         transition: opacity 0.32s var(--popup-ease);
     }
 }

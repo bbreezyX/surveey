@@ -31,6 +31,8 @@ export type LayerKey = 'google' | 'esri' | 'boundaries' | 'mask' | 'area' | 'sk'
 export interface FitOptions { duration?: number; maxZoom?: number; padding?: number[] }
 export interface SurveyMapAdapter {
   setSelection(nomor: string | null): void;
+  // Takes the card off the map once its closing animation ends; a new selection in the meantime keeps it.
+  hidePopup(): void;
   // Phones: centres a just-closed point in the map left open above the list sheet's peek.
   centerAfterClose(nomor: string): void;
   setProgress(progress: SurveyProgress): void;
@@ -172,13 +174,15 @@ export function createSurveyMap(options: { target: HTMLElement; popup: HTMLEleme
     setSelection(nomor) {
       selected = nomor; feedback.refresh(); pointLayer.changed(); cancelAnimationFrame(positionFrame);
       const point = nomor ? byId.get(nomor) : undefined;
-      if (!point) { overlay.setPosition(undefined); options.popup.style.display = 'none'; return; }
+      // A cleared selection leaves the card in place: MapView lets it animate out, then calls hidePopup.
+      if (!point) return;
       const coordinate = fromLonLat([point.lonNum, point.latNum]);
       feedback.pulse(coordinate);
       const zoom = Math.max(map.getView().getZoom() ?? 0, 17);
       options.popup.style.display = 'block';
       positionFrame = requestAnimationFrame(() => { if (!disposed && selected === nomor) { positionPopup(point); focusPoint(point, zoom, true); } });
     },
+    hidePopup() { if (disposed || selected) return; overlay.setPosition(undefined); options.popup.style.display = 'none'; },
     // The open card parks its pin just under itself, which is behind the sheet's peek once the card closes.
     // The pin then always lands in the same place, the middle of the map left open between the masthead and
     // the peek (not the raw viewport centre, which the sheet pushes visibly low), at the same zoom.

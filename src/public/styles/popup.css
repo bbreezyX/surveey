@@ -17,6 +17,27 @@
     display: none;
 }
 
+/* Closing on desktop: the card settles toward its pin and fades instead of
+   vanishing. MapView sets is-closing, keeps the point's content, and hides
+   the card when this ends. The transition lives on the closing state only,
+   so opening stays instant (the map's fly-to carries that moment) and a
+   reopen mid-exit snaps back. Phones have their own pair in responsive.css. */
+@media (min-width: 960px) {
+    .ol-popup.is-closing {
+        opacity: 0;
+        transform: translateX(-50%) translateY(6px) scale(0.98);
+        transform-origin: 50% 100%;
+        transition: opacity 0.18s ease-in, transform 0.18s ease-in;
+    }
+}
+
+@media (min-width: 960px) and (prefers-reduced-motion: reduce) {
+    .ol-popup.is-closing {
+        transform: translateX(-50%);
+        transition: opacity 0.12s linear;
+    }
+}
+
 /* qgis2web.css draws its own popup arrow with BOTH :before (gray) and
    :after (white) triangles. The card already sits directly above the
    selected pin, so the caret only notched the card's edge without adding
