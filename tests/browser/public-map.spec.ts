@@ -102,6 +102,7 @@ test('counts build stages in the progress view and lists a kabupaten by the repo
   await expect(page.locator('.work-group__title')).toHaveText(['Lapor Galian', 'Lapor Tiang', 'Terpasang']);
   const tiang = page.locator('details.work-group', { hasText: 'Lapor Tiang' });
   await tiang.locator('summary').click();
+  await expect(tiang.getByRole('link', { name: /Tindak Lanjut titik/ })).toHaveCount(0);
   await expect(tiang.getByRole('link', { name: /^Lapor progres titik/ })).toHaveAttribute('href', `https://www.esdm.cloud/lapangan?nomor=${encodeURIComponent(nomor)}`);
   // Every visit opens on Sebaran, whatever view was used last.
   await page.reload();
@@ -681,4 +682,39 @@ test('scrolls the mobile work list directly to Menunggu Diperiksa when opened fr
     if (!scrollerBox || !rowBox) return false;
     return rowBox.y >= scrollerBox.y && rowBox.y + rowBox.height <= scrollerBox.y + scrollerBox.height;
   }).toBe(true);
+});
+
+test('Tindak Lanjut replaces Lapor on a completed point and links to that point', async ({ page }) => {
+  const nomor = 'TEBO-TEBO TENGAH-MANGUN JAYO-003';
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.route('**/api/public/survey-progress*', route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' }, json: { stages: { [nomor]: 4 }, finishing: [] },
+  }));
+  await page.goto('/?nomor=' + encodeURIComponent(nomor) + '&finishing=1');
+  const link = page.getByRole('link', { name: /Tindak Lanjut titik/ });
+  await expect(link).toHaveText('Tindak Lanjut');
+  await expect(link).toHaveAttribute('href', 'https://www.esdm.cloud/lapangan/finishing?nomor=' + encodeURIComponent(nomor));
+  await expect(link).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('link', { name: 'Lapor progres titik ini' })).toHaveCount(0);
+  await expect(page.locator('.feature-popup__actions a')).toHaveCount(2);
+});
+
+test('only Google Maps fills the action row after Tindak Lanjut is submitted', async ({ page }) => {
+  const nomor = 'KOTA JAMBI-ALAM BARAJO-BAGAN PETE-001';
+  await page.setViewportSize({ width: 395, height: 751 });
+  await page.route('**/api/public/survey-progress*', route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' }, json: { stages: { [nomor]: 4 }, finishing: [nomor] },
+  }));
+  await page.goto('/?nomor=' + encodeURIComponent(nomor));
+  await expect(page.locator('#popup .feature-popup__progress.is-complete')).toBeVisible();
+  const actions = page.locator('#popup .feature-popup__actions');
+  await expect(actions.locator('a')).toHaveCount(1);
+  const maps = actions.getByRole('link', { name: 'Google Maps' });
+  await expect(maps).toHaveAttribute('href', /maps\/search\/\?api=1&query=-1.650502%2C103.55947/);
+  await expect(maps).toBeInViewport({ ratio: 1 });
+  expect(await actions.evaluate(el => {
+    const style = getComputedStyle(el);
+    const width = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    return Math.abs(el.querySelector('a')!.getBoundingClientRect().width - width);
+  })).toBeLessThanOrEqual(1);
 });

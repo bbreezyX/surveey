@@ -35,6 +35,7 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
   let selectionOrigin = $state.raw<HTMLElement | null>(null);
   // Null until esdm.cloud answers; the map, list and popup show no build status before then.
   let progress = $state.raw<SurveyProgress | null>(null);
+  let finishing = $state.raw<ReadonlySet<string> | null>(null);
   let pending = $state.raw<SurveyPending | null>(null);
   // Units esdm.cloud recorded a stage for today (WIB), for the progress view's "hari ini" marks.
   let today = $state.raw<SurveyToday | null>(null);
@@ -134,6 +135,7 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
     get selectionOrigin() { return selectionOrigin; },
     get progress() { return progress; }, set progress(value: SurveyProgress | null) { progress = value; if (value) progressFailed = false; },
     get progressFailed() { return progressFailed; }, set progressFailed(value: boolean) { progressFailed = value && !progress; },
+    get finishing() { return finishing; }, set finishing(value: ReadonlySet<string> | null) { finishing = value; },
     get pending() { return pending; }, set pending(value: SurveyPending | null) { pending = value; },
     get today() { return today; }, set today(value: SurveyToday | null) { today = value; },
     // The report the open point's card confirms with a tick, once the feed holds it; gone when the card closes.

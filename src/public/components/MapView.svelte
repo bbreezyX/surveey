@@ -76,5 +76,5 @@
 <div id="map" aria-label="Peta sebaran PUTS" aria-busy={!adapter} bind:this={target}></div>
 <div id="popup" class="ol-popup" class:is-open={!!survey.selected} class:is-closing={closing} inert={closing} bind:this={popup} onscroll={scrollHint} aria-label="Detail titik PUTS">
   {#if shown}<button id="popup-closer" class="ol-popup-closer" type="button" aria-label="Tutup info titik" onclick={closeDetail}></button>{/if}
-  <div id="popup-content" bind:this={content} onscroll={scrollHint}>{#if shown}<PointPopup point={shown} points={survey.points} dataset={survey.dataset} stage={survey.progress ? survey.progress.get(shown.nomor) ?? 0 : null} pending={survey.pending?.get(shown.nomor) ?? null} reported={survey.reportedReceipt}/>{/if}<div class="popup-scroll-fade" aria-hidden="true"></div></div>
+  <div id="popup-content" bind:this={content} onscroll={scrollHint}>{#if shown}<PointPopup point={shown} progressFailed={survey.progressFailed} finishing={survey.finishing?.has(shown.nomor) ?? null} points={survey.points} dataset={survey.dataset} stage={survey.progress ? survey.progress.get(shown.nomor) ?? 0 : null} pending={survey.pending?.get(shown.nomor) ?? null} reported={survey.reportedReceipt}/>{/if}<div class="popup-scroll-fade" aria-hidden="true"></div></div>
 </div>

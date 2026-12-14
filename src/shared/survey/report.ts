@@ -15,3 +15,9 @@ export function linkedReport(search: string): number | null {
 export function linkedNomor(search: string): string | null {
   return new URLSearchParams(search).get('nomor')?.trim() || null;
 }
+
+// An inspection report goes to the same unit, independently of its four build stages.
+export const FINISHING_ORIGIN = (import.meta.env.DEV && import.meta.env.VITE_FINISHING_ORIGIN) || PROGRESS_REPORT_ORIGIN;
+export function finishingReportUrl(nomor: string): string {
+  return `${FINISHING_ORIGIN}/lapangan/finishing?nomor=${encodeURIComponent(nomor)}`;
+}

@@ -1,7 +1,8 @@
 import { PROGRESS_URL, parsePending, parseProgress, parseToday, type SurveyPending, type SurveyProgress, type SurveyToday } from '../../shared/survey/progress';
+import { FINISHING_ORIGIN, PROGRESS_REPORT_ORIGIN } from '../../shared/survey/report';
 // Optional: the map is whole without it. A slow or failed esdm.cloud leaves the pins as they were.
 const URL_OVERRIDE: string = import.meta.env.VITE_PROGRESS_URL ?? '';
-export type ProgressFeed = { stages: SurveyProgress; pending: SurveyPending; today: SurveyToday };
+export type ProgressFeed = { stages: SurveyProgress; pending: SurveyPending; today: SurveyToday; finishing: ReadonlySet<string> | null };
 // fresh: a crew just back from reporting must see that report, so the request goes past the 60 s copy a
 // shared cache may hold as well as the browser's (a query no cache has seen).
 export async function loadProgress(signal: AbortSignal, fresh = false): Promise<ProgressFeed | null> {
@@ -13,10 +14,21 @@ export async function loadProgress(signal: AbortSignal, fresh = false): Promise<
     // esdm.cloud lets browsers keep the list for 60 s, so a stage accepted there a moment ago stayed
     // hidden until a hard refresh. no-cache always asks esdm.cloud; the list is only a few KB.
     const url = URL_OVERRIDE || PROGRESS_URL;
-    const response = await fetch(fresh ? `${url}${url.includes('?') ? '&' : '?'}fresh=${Date.now()}` : url, { signal: attempt.signal, credentials: 'omit', cache: fresh ? 'reload' : 'no-cache' });
-    if (!response.ok) return null;
-    const value: unknown = await response.json();
-    return { stages: parseProgress(value), pending: parsePending(value), today: parseToday(value) };
+    async function read(endpoint: string): Promise<{ finishing?: unknown } | null> {
+      const request = fresh ? `${endpoint}${endpoint.includes('?') ? '&' : '?'}fresh=${Date.now()}` : endpoint;
+      const response = await fetch(request, { signal: attempt.signal, credentials: 'omit', cache: fresh ? 'reload' : 'no-cache' });
+      return response.ok ? response.json() : null;
+    }
+    // A local Finishing preview stores inspections separately from the public construction stages.
+    const preview = import.meta.env.DEV && FINISHING_ORIGIN !== PROGRESS_REPORT_ORIGIN
+      ? `${FINISHING_ORIGIN}/api/public/survey-progress` : null;
+    const [value, inspections] = await Promise.all([
+      read(url), preview && preview !== url ? read(preview).catch(() => null) : null,
+    ]);
+    if (!value) return null;
+    const numbers = inspections?.finishing ?? value.finishing;
+    const finishing = Array.isArray(numbers) ? new Set(numbers.filter((n): n is string => typeof n === 'string')) : null;
+    return { finishing, stages: parseProgress(value), pending: parsePending(value), today: parseToday(value) };
   } catch {
     return null;
   } finally {

@@ -38,10 +38,13 @@
     if (!nomor) { const open = touchDevice ? recallOpenDetail() : null; if (open) state.openLinked(open); return; }
     const stage = linkedReport(location.search);
     if (state.openLinked(nomor) && stage) { state.markReported(nomor, stage); if (state.lastReport) rememberLastReport(state.lastReport); }
-    const params = new URLSearchParams(location.search); params.delete('nomor'); params.delete('lapor');
+    const params = new URLSearchParams(location.search); params.delete('nomor'); params.delete('lapor'); params.delete('finishing');
     history.replaceState(history.state, '', `${location.pathname}${params.size ? `?${params}` : ''}${location.hash}`);
   }
-  function applyProgress(state: SurveyState, feed: ProgressFeed) { state.progress = feed.stages; state.pending = feed.pending; state.today = feed.today; }
+  function applyProgress(state: SurveyState, feed: ProgressFeed) {
+    if (feed.finishing) state.finishing = feed.finishing;
+    state.progress = feed.stages; state.pending = feed.pending; state.today = feed.today;
+  }
   // A miss before any answer turns the progress view's skeleton into a short message; the state ignores
   // it once stages are shown, so a later miss keeps them.
   function settleProgress(state: SurveyState, feed: ProgressFeed | null) { progressAt = Date.now(); if (feed) applyProgress(state, feed); else state.progressFailed = true; }
@@ -59,7 +62,7 @@
     controller?.abort(); const attempt = new AbortController(); controller = attempt;
     error = ''; model = null; progressAt = 0; refreshingProgress = true;
     // Build progress comes from esdm.cloud and never holds up the map; it lands on the pins when it arrives.
-    const progress = loadProgress(attempt.signal, linkedReport(location.search) !== null).finally(() => { if (controller === attempt) refreshingProgress = false; });
+    const progress = loadProgress(attempt.signal, linkedReport(location.search) !== null || new URLSearchParams(location.search).has('finishing')).finally(() => { if (controller === attempt) refreshingProgress = false; });
     connection.loading(true);
     try { const dataset = await loadSurveyDataset(attempt.signal); if (!disposed && !attempt.signal.aborted) { if (!dataset.storedAt) freshAt = Date.now(); const state = createSurveyState(dataset, recallWorkMemory()); openLinkedPoint(state); model = state; void progress.then(value => { if (disposed || attempt.signal.aborted) return; settleProgress(state, value); void confirmReport(state, attempt); }); } }
     catch (problem) { if (!disposed && !attempt.signal.aborted) { error = problem instanceof Error ? problem.message : 'Data titik gagal dimuat.'; connection.suspect(); } }

@@ -2061,6 +2061,15 @@ body.is-sidebar-collapsed .map-legend {
     transition: background-color 0.18s, border-color 0.18s;
 }
 
+.feature-popup__repair {
+    padding-inline: 6px;
+    text-align: center;
+}
+
+@media (max-width: 359px) {
+    .feature-popup__repair svg { display: none; }
+}
+
 .feature-popup__report:hover {
     border-color: var(--blue-deep);
     background: #f2f6fb;

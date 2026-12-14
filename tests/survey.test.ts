@@ -3,7 +3,7 @@ import { getPointFlags, countOfficialPoints } from '../src/shared/survey/status'
 import { parseCoordinateQuery, formatCoordPair } from '../src/shared/survey/coordinates';
 import { legacyPhotoUrl } from '../src/shared/survey/media';
 import { latestDocumentationDate } from '../src/shared/survey/dates';
-import { linkedNomor, linkedReport, progressReportUrl } from '../src/shared/survey/report';
+import { finishingReportUrl, linkedNomor, linkedReport, progressReportUrl } from '../src/shared/survey/report';
 import { parsePending, parseProgress, parseToday, todayTally, reportReceipt, pendingLabel, pendingSummary, stageBadgeSvg, stageDone, stageSummary, tallyStages, doneShare, workGroups, workBadgeSvg, openPendingStages, waitingByRegion, matchesStageFilter, NEXT_REPORT, NOT_STARTED_BADGE, WORK_DONE } from '../src/shared/survey/progress';
 describe('survey evidence and counting', () => {
   it('ignores malformed and impossible optional dates without normalizing them', () => {
@@ -29,6 +29,9 @@ describe('survey evidence and counting', () => {
 });
 
 describe('progress report link', () => {
+  it('opens a separate finishing report on the same point, even with reserved characters', () => {
+    expect(finishingReportUrl('TEBO-A B-C&D-001')).toBe('https://www.esdm.cloud/lapangan/finishing?nomor=TEBO-A%20B-C%26D-001');
+  });
   it('names the point by its Nomor, spaces and all', () => {
     expect(progressReportUrl('KERINCI-SIULAK-DUSUN DALAM-001')).toBe('https://www.esdm.cloud/lapangan?nomor=KERINCI-SIULAK-DUSUN%20DALAM-001');
   });

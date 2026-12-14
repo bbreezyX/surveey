@@ -2,7 +2,7 @@
   import type { SurveyPoint, SurveyDataset } from '../../shared/survey/types';
   import { legacyPhotoUrl } from '../../shared/survey/media';
   import { googleMapsUrl } from '../../shared/survey/coordinates';
-  import { progressReportUrl } from '../../shared/survey/report';
+  import { finishingReportUrl, progressReportUrl } from '../../shared/survey/report';
   import { BUILD_STAGES, PENDING_CLOCK_SVG, lampAwaitsNight, openPendingStages, pendingSummary, stageDone, stageSummary, type ReportReceipt } from '../../shared/survey/progress';
   import { STATUS_LABEL } from '../../shared/survey/status';
   import { regionKey } from '../data/regions';
@@ -12,7 +12,8 @@
   // pending: open stages reported on esdm.cloud/lapangan awaiting review, so crews see reports already in flight.
   // reported: the stage a crew just sent from esdm.cloud/lapangan, set only once the feed holds that report.
   // points: the state's points, not dataset.points, so the inset's dots drop a verification mark the pins dropped.
-  let { point, points, dataset, stage = null, pending = null, reported = null }: { point: SurveyPoint; points: readonly SurveyPoint[]; dataset: SurveyDataset; stage?: number | null; pending?: readonly number[] | null; reported?: { stage: number; receipt: ReportReceipt } | null } = $props();
+  let { point, points, dataset, finishing = null, progressFailed = false, stage = null, pending = null, reported = null }: { finishing?: boolean | null; progressFailed?: boolean; point: SurveyPoint; points: readonly SurveyPoint[]; dataset: SurveyDataset; stage?: number | null; pending?: readonly number[] | null; reported?: { stage: number; receipt: ReportReceipt } | null } = $props();
+  const installed = $derived(stage !== null && stageDone(stage));
   const openPending = $derived(stage !== null ? openPendingStages(stage, pending) : []);
   const photo = $derived(legacyPhotoUrl(point.photo));
   const kind = $derived(point.belum ? 'belum' : point.duplikat ? 'duplikat' : point.cadangan ? 'cadangan' : null);
@@ -49,7 +50,7 @@
     {#if stage !== null}
       <!-- The whole block opens the point on esdm.cloud/lapangan, which lists its stages and every report
            behind them, so a reader who wonders "since when?" reaches the evidence in one tap. -->
-      <a class="feature-popup__progress" class:is-started={stage > 0} class:is-complete={stageDone(stage)} href={progressReportUrl(point.nomor)} target="_blank" rel="noopener" title="Buka riwayat tahap titik ini di esdm.cloud">
+      <a class="feature-popup__progress" class:is-started={stage > 0} class:is-complete={installed} href={progressReportUrl(point.nomor)} target="_blank" rel="noopener" title="Buka riwayat tahap titik ini di esdm.cloud">
         <p class="feature-popup__progress-head"><span>Progres Pembangunan</span><strong>{stageSummary(stage)}<span class="feature-popup__progress-count" aria-hidden="true">{Math.min(stage, BUILD_STAGES.length)}/{BUILD_STAGES.length}</span><span class="feature-popup__progress-go" aria-hidden="true"></span></strong></p>
         <!-- One bar segment per stage with its name beneath: the fill reads at a glance, the label says which step it is. -->
         <ol class="feature-popup__stages">
@@ -63,6 +64,15 @@
     {/if}
     <div class="feature-popup__rule"></div>
   </div>
-  <!-- Every point can be reported, Cadangan too: crews may build on a reserve site the locals swapped in before the office hears of it. The row sits outside the body so it can stay pinned to the foot of the whole card on phones. -->
-  <div class="feature-popup__actions">{#if !point.belum}<a class="feature-popup__route" href={googleMapsUrl(point)} target="_blank" rel="noopener noreferrer" title="Buka titik ini di Google Maps; rute bisa dimulai dari sana"><span class="feature-popup__route-icon"><Icon name="route" size={18}/></span><span class="feature-popup__route-text"><strong>Google Maps</strong></span><span class="feature-popup__route-ext"><Icon name="external" size={12}/></span></a>{/if}<a class="feature-popup__report" href={progressReportUrl(point.nomor)} title="Lapor progres galian, cor, tiang, atau lampu untuk titik ini" aria-label="Lapor progres titik ini"><Icon name="camera" size={16}/><span>Lapor</span></a></div>
+  <!-- Wait for progress before offering a report. Submitted repair evidence leaves only directions. -->
+  <div class="feature-popup__actions">
+    {#if !point.belum}<a class="feature-popup__route" href={googleMapsUrl(point)} target="_blank" rel="noopener noreferrer" title="Buka titik ini di Google Maps; rute bisa dimulai dari sana"><span class="feature-popup__route-icon"><Icon name="route" size={18}/></span><span class="feature-popup__route-text"><strong>Google Maps</strong></span><span class="feature-popup__route-ext"><Icon name="external" size={12}/></span></a>{/if}
+    {#if !finishing && installed}
+      <a class="feature-popup__report feature-popup__repair" href={finishingReportUrl(point.nomor)} title="Kirim foto hasil finishing" aria-label={`Tindak Lanjut titik ${point.display.code}`}>
+        <Icon name="camera" size={16}/><span>Tindak Lanjut</span>
+      </a>
+    {:else if !finishing && (stage !== null || progressFailed)}
+      <a class="feature-popup__report" href={progressReportUrl(point.nomor)} title="Lapor progres galian, cor, tiang, atau lampu untuk titik ini" aria-label="Lapor progres titik ini"><Icon name="camera" size={16}/><span>Lapor</span></a>
+    {/if}
+  </div>
 </div>
