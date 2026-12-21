@@ -567,7 +567,15 @@
       </search>
       <!-- Overview, actions, then the result count: the three used to be mixed
            into the filter rows, with Export alone on a line as a bare link. -->
-      {#if counts}<div class="list-overview">
+      {#if !batchMode}
+      {#if canPublish}
+        <button type="button" class="btn-ghost finding-link" onclick={() => openFindings(status === 'temuan')}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v6m0 4h.01"/></svg>
+          <span>Temuan pekerjaan</span><b>{Object.keys(findings).length} aktif</b>
+        </button>
+      {/if}
+      {#if counts}<details class="point-tools"><summary>Alokasi resmi ({counts.official}) &amp; tindakan</summary>
+      <div class="list-overview">
         <div class="atlas-total"><span class="atlas-total__num">{counts.official}</span><span class="atlas-total__label"><span>Alokasi Resmi</span><span>{counts.cadangan} Cadangan Tidak Dihitung</span></span></div>
         <!-- One row per flag with the number right-aligned, so the list reads as
              a tally; each row toggles the matching status filter. -->
@@ -576,14 +584,14 @@
           <li><button type="button" class="status-flag status-flag--belum list-overview__flag" aria-pressed={status === 'Belum Ditetapkan'} onclick={() => toggleFlagFilter('Belum Ditetapkan')}><span>Belum Ditetapkan</span><b>{counts.belum}</b></button></li>
           {#if Object.keys(gaps).length}<li><button type="button" class="status-flag status-flag--urut list-overview__flag" aria-pressed={status === 'urut'} onclick={() => toggleFlagFilter('urut')}><span>Desa Nomor Belum Urut</span><b>{Object.keys(gaps).length}</b></button></li>{/if}
           {#if missingPhoto}<li><button type="button" class="status-flag status-flag--belum list-overview__flag" aria-pressed={status === 'tanpa_foto'} onclick={() => toggleFlagFilter('tanpa_foto')}><span>Tanpa Foto Survei</span><b>{missingPhoto}</b></button></li>{/if}
-          {#if canPublish && !batchMode}<li><button type="button" class="status-flag list-overview__flag finding-link" onclick={() => openFindings(status === 'temuan')}><span>Temuan pekerjaan</span><b>{Object.keys(findings).length} aktif</b></button></li>{/if}
           {#if openPendingNomors.length}<li><button type="button" class="status-flag status-flag--pending list-overview__flag" aria-pressed={pendingOnly} onclick={togglePendingFilter}><span>Laporan Menunggu (esdm.cloud)</span><b>{openPendingNomors.length}</b></button></li>{/if}
         </ul>
-      </div>{/if}
-      {#if !findingMode}<div class="list-actions">
+      </div>
+      <div class="list-actions">
         {#if canPublish}<button type="button" class="btn-ghost list-actions__btn" disabled={exporting} aria-busy={exporting} onclick={exportPoints} title="Unduh alokasi resmi sesuai pencarian dan kabupaten terpilih, beserta foto survei (.xlsx)"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19h14"/></svg>{exporting ? 'Menyiapkan…' : 'Ekspor Excel'}</button>{/if}
         <button type="button" class="list-actions__btn list-actions__btn--primary" onclick={startCreate}><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tambah Titik</button>
-      </div>{/if}
+      </div></details>{/if}
+      {/if}
       <div class="atlas-summary">
         <p><b>{total}</b> Titik Ditemukan</p>
         <button type="button" class="text-action" class:text-action--danger={batchMode} aria-pressed={batchMode} disabled={submitting} onclick={toggleBatchMode}>{findingMode ? 'Tutup Temuan' : batchMode ? 'Selesai Pilih' : 'Arsipkan Massal'}</button>

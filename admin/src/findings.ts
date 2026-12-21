@@ -1,12 +1,9 @@
-import { BUILD_STAGES, type SurveyProgress } from '../../src/shared/survey/progress';
+export { recognized } from '../../src/shared/survey/progress';
+import { recognized, BUILD_STAGES, type SurveyProgress } from '../../src/shared/survey/progress';
 
 export interface Finding { id: number; stages: number[]; reason: string }
 export type Findings = Record<string, Finding>;
 export interface Unit { id: string; nomor: string }
-
-export function recognized(stage: number, stages: readonly number[]) {
-  return Math.min(stage, ...stages.map(s => s - 1));
-}
 
 export function recap(units: Unit[], progress: SurveyProgress, findings: Findings) {
   const rows = BUILD_STAGES.map(name => ({ name, physical: 0, held: 0, accepted: 0 }));

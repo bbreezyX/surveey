@@ -4,6 +4,10 @@ import { PROGRESS_REPORT_ORIGIN } from './report';
 export const BUILD_STAGES = ['Galian', 'Cor', 'Tiang', 'Lampu'] as const;
 export const PROGRESS_URL = `${PROGRESS_REPORT_ORIGIN}/api/public/survey-progress`;
 export type SurveyProgress = ReadonlyMap<string, number>;
+export function recognized(stage: number, stages: readonly number[]) {
+  return Math.min(stage, ...stages.map(s => s - 1));
+}
+
 export function parseProgress(value: unknown): SurveyProgress {
   const progress = new Map<string, number>();
   const stages = value && typeof value === 'object' ? (value as { stages?: unknown }).stages : null;
@@ -85,7 +89,7 @@ export function stageSummary(stage: number): string {
 export const WORK_DONE = BUILD_STAGES.length;
 export const workStep = (stage: number) => Math.max(0, Math.min(stage, WORK_DONE));
 // Its counts sit beside the badges, so they read as a sentence would: "81 galian selesai".
-export const STAGE_COUNT_LABEL = ['Belum dimulai', 'Galian selesai', 'Cor selesai', 'Tiang selesai', 'Terpasang'] as const;
+export const STAGE_COUNT_LABEL = ['Belum diakui', 'Galian selesai', 'Cor selesai', 'Tiang selesai', 'Terpasang'] as const;
 // Only the progress view needs a mark for "nothing accepted yet": a hollow grey ring, so it reads as empty
 // beside the blue pies without claiming any stage. Never drawn on a pin.
 export const NOT_STARTED_BADGE = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.4" fill="#fff" stroke="#8a99a9" stroke-width="1.4"/></svg>';
@@ -97,7 +101,7 @@ export function openPendingStages(stage: number, pending: readonly number[] | un
   const open = pending.filter(item => item > stage);
   return open.length === pending.length ? pending : open;
 }
-interface ProgressUnit { nomor: string; cadangan: boolean }
+interface ProgressUnit { nomor: string; cadangan: boolean; findings?: readonly number[] }
 // Units per step (stages[0]: none yet, stages[WORK_DONE]: terpasang) plus those with an open report waiting for
 // review. Official units only: Cadangan sits outside the allocation and every other count leaves it out.
 export interface StageTally { total: number; stages: number[]; waiting: number }
@@ -121,15 +125,16 @@ export const NEXT_REPORT = [
   { title: 'Lapor Lampu', note: 'Tiang berdiri, menunggu foto malam' },
 ] as const;
 export function workGroups<T extends ProgressUnit>(units: readonly T[], progress: SurveyProgress, pending: SurveyPending | null) {
-  const due: T[][] = [[], [], [], []], waiting: T[] = [], done: T[] = [];
+  const due: T[][] = [[], [], [], []], waiting: T[] = [], done: T[] = [], held: T[] = [];
   for (const unit of units) {
     if (unit.cadangan) continue;
     const step = workStep(progress.get(unit.nomor) ?? 0);
     if (step === WORK_DONE) done.push(unit);
     else if (openPendingStages(step, pending?.get(unit.nomor)).length) waiting.push(unit);
+    else if (unit.findings?.length) held.push(unit);
     else due[step].push(unit);
   }
-  return { due, waiting, done };
+  return { due, waiting, done, held };
 }
 // Stage filter values match tallyStages indices (0..WORK_DONE), so clicking a legend entry filters the map
 // and lists to the exact count shown on that entry.

@@ -54,11 +54,12 @@
           {@const waiting = point.cadangan ? [] : openPendingStages(stage, survey.pending?.get(point.nomor))}
           {@const done = stage >= WORK_DONE}
           <div class="nearby__row" class:is-here={here}>
-            <button class="nearby__main" type="button" aria-label={[`Titik ${point.display.code}`, point.display.primary, stage ? stageSummary(stage) : '', waiting.length ? pendingSummary(waiting) : '', `${formatDistance(meters)}${here ? ', di sini' : ''}`].filter(Boolean).join('. ')} aria-pressed={survey.selectedNomor === point.nomor} onclick={event => open(point, event.currentTarget)}>
+            <button class="nearby__main" type="button" aria-label={[`Titik ${point.display.code}`, point.display.primary, point.findings?.length ? 'Temuan pekerjaan' : '', stage ? stageSummary(stage) : '', waiting.length ? pendingSummary(waiting) : '', `${formatDistance(meters)}${here ? ', di sini' : ''}`].filter(Boolean).join('. ')} aria-pressed={survey.selectedNomor === point.nomor} onclick={event => open(point, event.currentTarget)}>
               <span class="atlas-unit" class:is-active={survey.selectedNomor === point.nomor} class:is-cadangan={point.cadangan} class:is-duplikat={point.duplikat} class:has-badge={stage > 0}>{point.display.code}{#if stage}<span class="atlas-unit__badge" aria-hidden="true">{@html stageBadgeSvg(stage)}</span>{/if}</span>
               <span class="nearby__info">
                 <span class="nearby__place">{point.display.primary}</span>
                 <span class="nearby__meta">
+                  {#if point.findings?.length}<span class="finding-tag">Temuan</span>{/if}
                   {#if waiting.length}<span class="atlas-pt__stage is-pending" title={pendingSummary(waiting)}>{@html PENDING_CLOCK_SVG}{pendingLabel(waiting)}</span>
                   {:else if done}<span class="nearby__done">Terpasang</span>
                   {:else if stage > 0}<span class="nearby__stage">{stageSummary(stage)}</span>{/if}
@@ -67,7 +68,7 @@
               </span>
               <span class="nearby__dist">{formatDistance(meters)}{#if here}<small>di sini</small>{/if}</span>
             </button>
-            {#if !done}<a class="nearby__lapor" href={progressReportUrl(point.nomor)} title="Lapor progres galian, cor, tiang, atau lampu untuk titik ini" aria-label={`Lapor progres titik ${point.display.code}`}><Icon name="camera" size={14}/><span>Lapor</span></a>{/if}
+            {#if !done && !point.findings?.length}<a class="nearby__lapor" href={progressReportUrl(point.nomor)} title="Lapor progres galian, cor, tiang, atau lampu untuk titik ini" aria-label={`Lapor progres titik ${point.display.code}`}><Icon name="camera" size={14}/><span>Lapor</span></a>{/if}
           </div>
         {/each}
       </div>

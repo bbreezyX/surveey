@@ -1,6 +1,10 @@
-import json
+import hashlib
 import hmac
+import json
 import re
+import uuid
+
+from django.db import connection
 from django.conf import settings
 from django.http import HttpResponse, FileResponse, JsonResponse
 from django.utils import timezone
@@ -15,22 +19,46 @@ def readiness(request):
     ready = ActivePublication.objects.filter(id=1, publication__isnull=False).exists()
     return HttpResponse(status=200 if ready else 503)
 
+def finding_stages():
+    # Read only the projection granted to the public service, never admin notes.
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT point_id, stages FROM delivery_finding_stages ORDER BY point_id')
+        result = {}
+        for point_id, stages in cursor.fetchall():
+            if isinstance(stages, str):
+                stages = json.loads(stages)
+            if isinstance(stages, list) and stages and all(type(s) is int and 1 <= s <= 4 for s in stages):
+                result[str(uuid.UUID(str(point_id)))] = sorted(set(stages))
+        return result
+
+
 @require_safe
 def points(request):
     active = ActivePublication.objects.filter(id=1).values('publication_id', 'publication__checksum').first()
     if not active or not active['publication_id']:
         return JsonResponse({'error': 'Belum ada data yang diterbitkan.'}, status=503)
     publication_id = active['publication_id']
-    etag = f'"{active["publication__checksum"]}"'
+    findings = finding_stages()
+    checksum = active['publication__checksum']
+    if findings:
+        checksum = hashlib.sha256((checksum + json.dumps(findings)).encode()).hexdigest()
+    etag = f'"{checksum}"'
     if request.headers.get('If-None-Match') == etag:
         response = HttpResponse(status=304)
     elif request.method == 'HEAD':
         response = HttpResponse(status=200, content_type='application/geo+json')
     else:
         geojson = Publication.objects.values_list('geojson', flat=True).get(pk=publication_id)
+        for feature in geojson.get('features', []):
+            properties = feature.get('properties', {})
+            stages = findings.get(properties.get('fid'))
+            if stages and properties.get('Status') != 'Cadangan':
+                properties['TahapTemuan'] = stages
         response = HttpResponse(json.dumps(geojson, ensure_ascii=False, separators=(',', ':')), content_type='application/geo+json')
     response['ETag'] = etag
     response['Cache-Control'] = 'public, max-age=0, must-revalidate'
+    if findings:
+        response['X-Findings-Version'] = checksum
     response['X-Publication-ID'] = str(publication_id)
     return response
 

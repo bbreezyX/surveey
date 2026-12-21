@@ -26,7 +26,8 @@ function fingerprint(text: string) { let hash = 0x811c9dc5; for (let i = 0; i < 
 // while leaving it strong on HEAD. Normalize any W/ prefix on ETag for static servers without X-Publication-ID.
 function readVersionTag(headers: Headers): string | null {
   const pub = headers.get('x-publication-id');
-  if (pub) return `pub:${pub}`;
+  const findings = headers.get('x-findings-version');
+  if (pub) return findings ? `pub:${pub}:${findings}` : `pub:${pub}`;
   const etag = headers.get('etag');
   if (etag) return `etag:${etag.replace(/^W\//i, '')}`;
   const modified = headers.get('last-modified');

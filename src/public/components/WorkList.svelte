@@ -15,6 +15,7 @@
   const points = $derived(state.points.filter(point => point.kabupaten === state.activeRegion));
   const tally = $derived(tallyStages(points, progress, state.pending));
   const groups = $derived(workGroups(points, progress, state.pending));
+  const heldRows = $derived(groups.held.filter(point => state.stageFilter === null || matchesStageFilter(point, state.stageFilter, progress)));
   const waitingRows = $derived(state.stageFilter === null ? groups.waiting : groups.waiting.filter(unit => matchesStageFilter(unit, state.stageFilter!, progress)));
   function toggleStage(stage: StageFilter) { state.setStageFilter(state.stageFilter === stage ? null : stage); }
   function openMine(nomor: string, origin: HTMLElement) {
@@ -49,7 +50,7 @@
   // This phone's last report, once the feed holds it (waiting or accepted), as the popup's tick waits too.
   const mine = $derived.by(() => {
     const report = state.lastReport, point = report && points.find(item => item.nomor === report.nomor);
-    const receipt = report && point ? reportReceipt(report.stage, progress.get(report.nomor) ?? 0, state.pending?.get(report.nomor)) : null;
+    const receipt = report && point ? reportReceipt(report.stage, state.physical?.get(report.nomor) ?? 0, state.pending?.get(report.nomor)) : null;
     return report && point && receipt ? { point, stage: report.stage, receipt } : null;
   });
   const heads = (items: SurveyPoint[]) => desaGroups(items).map(group => {
@@ -64,15 +65,16 @@
       {@const waiting = openPendingStages(progress.get(point.nomor) ?? 0, state.pending?.get(point.nomor))}
       {@const flags = [point.duplikat ? STATUS_LABEL.duplikat.tag : '', point.belum ? STATUS_LABEL.belum.tag : ''].filter(Boolean)}
       <div class="work-row" class:is-recent={state.recentNomor === point.nomor}>
-        <button class="work-row__main" class:is-recent={state.recentNomor === point.nomor} type="button" data-item-id={point.nomor} aria-pressed={state.selectedNomor === point.nomor} aria-label={[`Titik ${point.display.code}`, ...flags, point.display.primary, waiting.length ? pendingSummary(waiting) : '', state.recentNomor === point.nomor ? 'Terakhir dilihat' : '', 'lihat di peta'].filter(Boolean).join('. ')} onclick={event => state.select(point.nomor, event.currentTarget)}>
+        <button class="work-row__main" class:is-recent={state.recentNomor === point.nomor} type="button" data-item-id={point.nomor} aria-pressed={state.selectedNomor === point.nomor} aria-label={[`Titik ${point.display.code}`, ...flags, point.display.primary, point.findings?.length ? 'Temuan pekerjaan' : '', waiting.length ? pendingSummary(waiting) : '', state.recentNomor === point.nomor ? 'Terakhir dilihat' : '', 'lihat di peta'].filter(Boolean).join('. ')} onclick={event => state.select(point.nomor, event.currentTarget)}>
           <span class="atlas-unit" class:is-active={state.selectedNomor === point.nomor} class:is-duplikat={point.duplikat} class:is-belum={point.belum}>{point.display.code}</span>
           <span class="work-row__text">
-            {#if waiting.length}<span class="atlas-pt__stage is-pending" title={pendingSummary(waiting)}>{@html PENDING_CLOCK_SVG}{pendingLabel(waiting)}</span>{/if}
+            {#if point.findings?.length}<span class="finding-tag">Temuan</span>{/if}
+                  {#if waiting.length}<span class="atlas-pt__stage is-pending" title={pendingSummary(waiting)}>{@html PENDING_CLOCK_SVG}{pendingLabel(waiting)}</span>{/if}
             <span class="work-row__coord" class:is-none={point.belum}>{point.belum ? 'Belum ada koordinat' : point.koordinat}</span>
           </span>
         </button>
         {#if done}<span class="work-row__done">Selesai</span>
-        {:else}<a class="work-row__lapor" href={progressReportUrl(point.nomor)} title="Lapor progres galian, cor, tiang, atau lampu untuk titik ini" aria-label={`Lapor progres titik ${point.display.code}`}><Icon name="camera" size={16}/><span>Lapor</span></a>{/if}
+        {:else if !point.findings?.length}<a class="work-row__lapor" href={progressReportUrl(point.nomor)} title="Lapor progres galian, cor, tiang, atau lampu untuk titik ini" aria-label={`Lapor progres titik ${point.display.code}`}><Icon name="camera" size={16}/><span>Lapor</span></a>{/if}
       </div>
     {/each}
   {/each}
@@ -87,6 +89,16 @@
     {:else}<svg width="24" height="24" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M8.8 14.4 12.4 17.9 19.4 10.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>{/if}
     <span><strong>Laporan {BUILD_STAGES[mine.stage - 1]} titik {mine.point.display.code} · {mine.point.display.desa || mine.point.display.primary}</strong>Dikirim dari HP ini · {mine.receipt === 'accepted' ? 'Sudah diterima' : 'Menunggu diperiksa'}</span>
   </button>
+{/if}
+{#if heldRows.length}
+  <details class="work-group" open={state.stageFilter !== null}>
+    <summary onclick={revealSummary}>
+      <span class="finding-tag" aria-hidden="true">!</span>
+      <span><span class="work-group__title">Progres ditahan</span><span class="work-group__note">Temuan pekerjaan aktif</span></span>
+      <span class="work-group__count">{heldRows.length}</span>
+    </summary>
+    {@render rows(heldRows, false)}
+  </details>
 {/if}
 {#each groups.due as list, stage (stage)}
   {#if list.length && (state.stageFilter === null || state.stageFilter === stage)}

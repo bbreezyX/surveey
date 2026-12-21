@@ -734,5 +734,12 @@ a.btn-ghost { display: inline-flex; align-items: center; text-decoration: none; 
   .sheet-head { padding: 12px 12px 0 14px; }
 }
 
-.list-overview__flag.finding-link, .atlas-pt__stage.finding-label { background: #fff0e7; color: #9b3515; }
+.atlas-pt__stage.finding-label { background: #fff0e7; color: #9b3515; }
 .atlas-pt__stage.finding-label { padding: 3px 7px; white-space: normal; text-align: left; }
+
+.wing-l .finding-link { display: flex; align-items: center; gap: 8px; margin: 0 16px 10px; padding: 10px 13px; color: #962e16; border-color: #efb9a7; background: #fff3ed; font-size: 14px; }
+.finding-link b { margin-left: auto; font-size: 12px; }
+.wing-l .finding-link:hover { background: #ffe7da; }
+.wing-l .point-tools { margin: 0 16px 10px; padding: 0; border: 0; background: transparent; }
+.point-tools > summary { padding: 6px 0; color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; }
+.point-tools .list-actions, .point-tools .list-overview { margin-inline: 0; }

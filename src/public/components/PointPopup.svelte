@@ -3,7 +3,7 @@
   import { legacyPhotoUrl } from '../../shared/survey/media';
   import { googleMapsUrl } from '../../shared/survey/coordinates';
   import { finishingReportUrl, progressReportUrl } from '../../shared/survey/report';
-  import { BUILD_STAGES, PENDING_CLOCK_SVG, lampAwaitsNight, openPendingStages, pendingSummary, stageDone, stageSummary, type ReportReceipt } from '../../shared/survey/progress';
+  import { recognized, BUILD_STAGES, PENDING_CLOCK_SVG, lampAwaitsNight, openPendingStages, pendingSummary, stageDone, stageSummary, type ReportReceipt } from '../../shared/survey/progress';
   import { STATUS_LABEL } from '../../shared/survey/status';
   import { regionKey } from '../data/regions';
   import Shape from './Shape.svelte';
@@ -13,6 +13,11 @@
   // reported: the stage a crew just sent from esdm.cloud/lapangan, set only once the feed holds that report.
   // points: the state's points, not dataset.points, so the inset's dots drop a verification mark the pins dropped.
   let { point, points, dataset, finishing = null, progressFailed = false, stage = null, pending = null, reported = null }: { finishing?: boolean | null; progressFailed?: boolean; point: SurveyPoint; points: readonly SurveyPoint[]; dataset: SurveyDataset; stage?: number | null; pending?: readonly number[] | null; reported?: { stage: number; receipt: ReportReceipt } | null } = $props();
+  const findings = $derived(point.findings ?? []);
+  const first = $derived(Math.min(...findings));
+  const names = new Intl.ListFormat('id', { type: 'conjunction' });
+  const affected = $derived(names.format(BUILD_STAGES.filter((_, i) => findings.includes(i + 1))));
+  const blocked = $derived(names.format(BUILD_STAGES.filter((_, i) => i + 1 > first && !findings.includes(i + 1))));
   const installed = $derived(stage !== null && stageDone(stage));
   const openPending = $derived(stage !== null ? openPendingStages(stage, pending) : []);
   const photo = $derived(legacyPhotoUrl(point.photo));
@@ -47,7 +52,24 @@
         {#if row.value}<div class="feature-popup__meta-row"><div class="meta-icon" aria-hidden="true"><Icon name={row.label === 'Alamat' ? 'location' : row.label.startsWith('Koordinat') ? 'coordinate' : row.label === 'Dokumentasi' ? 'calendar' : 'info'} size={16}/></div><div><dt>{row.label}</dt><dd>{row.value}</dd></div></div>{/if}
       {/each}
     </dl>
-    {#if stage !== null}
+    {#if findings.length}
+      <section class="finding">
+        <h4><span aria-hidden="true">!</span>Temuan pekerjaan</h4>
+        <p>{affected} perlu diperbaiki.{#if blocked}{' '}{blocked} ikut ditahan sampai perbaikan diverifikasi.{/if}</p>
+        <div class="numbers">{#if stage !== null}Progres fisik <b>{stage}/4</b><span></span>Diakui <b>{recognized(stage, findings)}/4</b>{:else}{progressFailed ? 'Progres fisik belum tersedia.' : 'Memuat progres fisik…'}{/if}</div>
+        <ol>
+          {#each BUILD_STAGES as name, i}
+            {@const flagged = findings.includes(i + 1)}
+            {@const counted = i + 1 < first && stage !== null && stage > i}
+            <li class:flagged class:counted>
+              <strong>{name}</strong>
+              {flagged ? 'Temuan' : counted ? 'Diakui' : i + 1 > first ? 'Ditahan' : stage === null ? '—' : 'Belum'}
+            </li>
+          {/each}
+        </ol>
+        {#if openPending.length}<p class="feature-popup__pending">{@html PENDING_CLOCK_SVG}{pendingSummary(openPending)}</p>{/if}
+      </section>
+    {:else if stage !== null}
       <!-- The whole block opens the point on esdm.cloud/lapangan, which lists its stages and every report
            behind them, so a reader who wonders "since when?" reaches the evidence in one tap. -->
       <a class="feature-popup__progress" class:is-started={stage > 0} class:is-complete={installed} href={progressReportUrl(point.nomor)} target="_blank" rel="noopener" title="Buka riwayat tahap titik ini di esdm.cloud">
@@ -76,3 +98,18 @@
     {/if}
   </div>
 </div>
+
+<style>
+.finding { margin-top: 14px; font-size: 13px; line-height: 1.45; color:#314559; }
+.finding h4 { display:flex; align-items:center; gap:7px; color:#ad2328; font-size:16px; font-weight:750; margin:0; }
+.finding h4 span { border-radius:50%; background:#c12529; text-align:center; color:white; width:18px; line-height:18px; font-size:14px; }
+.finding p { margin:5px 0 11px; }
+.numbers { display:flex; gap:6px; align-items:center; font-size:14px; }
+.numbers span { flex:1; }
+.finding ol { display:grid; grid-template-columns: repeat(4,1fr); gap:4px; margin:8px 0 0; padding:0; list-style:none; }
+.finding li { color:#596572; text-align:center; font-size:11px; }
+.finding li::before { content:''; display:block; height:5px; background:currentColor; border-radius:8px; margin-bottom:5px; }
+.finding strong { color:#26384c; font-size:12px; display:block; }
+.finding li.counted { color:#157342; }
+.finding li.flagged { color:#aa2226; }
+</style>

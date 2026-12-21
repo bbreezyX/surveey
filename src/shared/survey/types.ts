@@ -5,6 +5,7 @@ export type StatusFilter = keyof PointFlags | null;
 export interface CoordinatePair { lat: number; lon: number }
 export interface DisplayParts { code: string; primary: string; secondary: string; showsKeterangan: boolean; desa: string; kecamatan: string }
 export interface SurveyPoint extends PointFlags {
+  findings?: readonly number[];
   id: string; nomor: string; nama: string; jalur: string; alamat: string;
   keterangan: string; tanggal: string; photo: string; catatan: string;
   latNum: number; lonNum: number; kabupaten: string; display: DisplayParts;

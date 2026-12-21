@@ -1,7 +1,7 @@
 import type { SurveyDataset, SurveyPoint, StatusFilter } from '../../shared/survey/types';
 import { matchesQuery } from '../../shared/survey/search';
 import { countOfficialPoints, STATUS_LABEL } from '../../shared/survey/status';
-import { matchesStageFilter, reportReceipt, type StageFilter, type SurveyPending, type SurveyProgress, type SurveyToday } from '../../shared/survey/progress';
+import { recognized, matchesStageFilter, reportReceipt, type StageFilter, type SurveyPending, type SurveyProgress, type SurveyToday } from '../../shared/survey/progress';
 import type { LastReport, ListMode, WorkMemory } from './work-memory';
 import { distanceMeters } from './nearby';
 import { initialYear, summarizeYears } from '../../shared/survey/years';
@@ -34,7 +34,18 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
   let query = $state(''), activeRegion = $state<string | null>(null), statusFilter = $state<StatusFilter>(null), stageFilter = $state<StageFilter | null>(null), selectedNomor = $state<string | null>(null);
   let selectionOrigin = $state.raw<HTMLElement | null>(null);
   // Null until esdm.cloud answers; the map, list and popup show no build status before then.
-  let progress = $state.raw<SurveyProgress | null>(null);
+  let physical = $state.raw<SurveyProgress | null>(null);
+  const held = $derived(dataset.points.filter(p => p.findings?.length));
+  const progress = $derived.by(() => {
+    if (!physical || !held.length) return physical;
+    const adjusted = new Map(physical);
+    for (const point of held) {
+      const stage = recognized(physical.get(point.nomor) ?? 0, point.findings!);
+      if (stage) adjusted.set(point.nomor, stage);
+      else adjusted.delete(point.nomor);
+    }
+    return adjusted;
+  });
   let finishing = $state.raw<ReadonlySet<string> | null>(null);
   let pending = $state.raw<SurveyPending | null>(null);
   // Units esdm.cloud recorded a stage for today (WIB), for the progress view's "hari ini" marks.
@@ -44,7 +55,7 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
   let progressFailed = $state(false);
   // The stage a crew says it just reported on esdm.cloud/lapangan (?lapor=), for the point it came back to.
   let reported = $state.raw<{ nomor: string; stage: number } | null>(null);
-  const receipt = $derived(reported && progress ? reportReceipt(reported.stage, progress.get(reported.nomor) ?? 0, pending?.get(reported.nomor)) : null);
+  const receipt = $derived(reported && physical ? reportReceipt(reported.stage, physical.get(reported.nomor) ?? 0, pending?.get(reported.nomor)) : null);
   // The sidebar's two views: "sebaran" is the atlas and list, "progres" counts build stages and turns a
   // kabupaten into a work list; every visit starts on "sebaran". lastReport: the last report this phone sent, kept
   // past the card that confirmed it.
@@ -75,7 +86,7 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
   let previousPoints: SurveyPoint[] = [];
   const points = $derived.by(() => {
     const next = sortedPoints.map(point => {
-      if (!point.duplikat || (stackedPoints.has(point.nomor) && !progress?.get(point.nomor))) return point;
+      if (!point.duplikat || (stackedPoints.has(point.nomor) && !physical?.get(point.nomor))) return point;
       let verified = verifiedPoints.get(point);
       if (!verified) {
         verified = { ...point, duplikat: false, searchText: point.searchText.replace(STATUS_LABEL.duplikat.search, '') };
@@ -133,11 +144,16 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
     get fitRevision() { return fitRevision; }, get fitReason() { return fitReason; },
     get activeRegion() { return activeRegion; }, get statusFilter() { return statusFilter; }, get stageFilter() { return stageFilter; },
     get selectionOrigin() { return selectionOrigin; },
-    get progress() { return progress; }, set progress(value: SurveyProgress | null) { progress = value; if (value) progressFailed = false; },
+    get physical() { return physical; },
+    get progress() { return progress; }, set progress(value: SurveyProgress | null) { physical = value; if (value) progressFailed = false; },
     get progressFailed() { return progressFailed; }, set progressFailed(value: boolean) { progressFailed = value && !progress; },
     get finishing() { return finishing; }, set finishing(value: ReadonlySet<string> | null) { finishing = value; },
     get pending() { return pending; }, set pending(value: SurveyPending | null) { pending = value; },
-    get today() { return today; }, set today(value: SurveyToday | null) { today = value; },
+    get today() {
+      if (!today || !held.length) return today;
+      const limits = new Map(held.map(p => [p.nomor, recognized(4, p.findings!)]));
+      return today.filter(entry => entry.stage <= (limits.get(entry.nomor) ?? 4));
+    }, set today(value: SurveyToday | null) { today = value; },
     // The report the open point's card confirms with a tick, once the feed holds it; gone when the card closes.
     get reportedReceipt() { return reported && receipt && reported.nomor === selectedNomor ? { stage: reported.stage, receipt } : null; },
     // Still unconfirmed: the feed read before the report landed, so it is worth asking again.

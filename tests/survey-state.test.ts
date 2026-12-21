@@ -225,3 +225,21 @@ it('keeps desktop closeDetail quiet without marking recent or opening the mobile
     else Object.defineProperty(globalThis, 'window', { value: original, configurable: true });
   }
 });
+
+it('recounts held stages and restores progress automatically when the finding closes', () => {
+  const original = dataset();
+  const state = createSurveyState(original);
+  const nominal = original.points.map(p => p.nomor);
+  state.progress = new Map(nominal.map(n => [n, 4]));
+  state.today = nominal.map(nomor => ({ nomor, stage: 4, at: 123 }));
+  const next = dataset();
+  next.points[0].findings = [2, 3];
+  next.points[1].findings = [1, 2, 3, 4];
+  state.replaceDataset(next);
+  expect(nominal.map(n => state.progress?.get(n) ?? 0)).toEqual([1, 0, 4]);
+  expect(state.physical?.get(nominal[1])).toBe(4);
+  expect(state.today?.length).toBe(1);
+  state.replaceDataset(original);
+  expect(nominal.map(n => state.progress?.get(n))).toEqual([4, 4, 4]);
+  expect(state.today?.length).toBe(3);
+});

@@ -98,3 +98,14 @@ it('refreshes only points.geojson while reusing decoded region boundaries', asyn
     expect(updated.signature).not.toBe(initial.signature);
   } finally { vi.unstubAllGlobals(); }
 });
+
+it('detects finding changes and closure without a new publication', async () => {
+  const signal = new AbortController().signal;
+  const head = (version?: string) => new Response(null, { headers: {
+    'X-Publication-ID': 'same', ...(version ? { 'X-Findings-Version': version } : {}),
+  } });
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(head('A')).mockResolvedValueOnce(head('B')).mockResolvedValueOnce(head()));
+  try {
+    for (const tag of ['pub:same', 'pub:same:A', 'pub:same:B']) expect(await checkPointsVersion(tag, signal)).toBe('changed');
+  } finally { vi.unstubAllGlobals(); }
+});

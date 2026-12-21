@@ -2052,3 +2052,5 @@ body.is-data-unavailable .atlas-summary {
     stroke-dasharray: 5 4;
     stroke-linejoin: round;
 }
+
+.finding-tag { display: inline-flex; width: fit-content; padding: 2px 6px; border-radius: 8px; background: #ffeded; color: #a51f25; font-size: 12px; font-weight: 700; }
