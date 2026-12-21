@@ -4,7 +4,7 @@ import { parseCoordinateQuery, formatCoordPair } from '../src/shared/survey/coor
 import { legacyPhotoUrl } from '../src/shared/survey/media';
 import { latestDocumentationDate } from '../src/shared/survey/dates';
 import { finishingReportUrl, linkedNomor, linkedReport, progressReportUrl } from '../src/shared/survey/report';
-import { parsePending, parseProgress, parseToday, todayTally, reportReceipt, pendingLabel, pendingSummary, stageBadgeSvg, stageDone, stageSummary, tallyStages, doneShare, workGroups, workBadgeSvg, openPendingStages, waitingByRegion, matchesStageFilter, NEXT_REPORT, NOT_STARTED_BADGE, WORK_DONE } from '../src/shared/survey/progress';
+import { HELD, parsePending, parseProgress, parseToday, todayTally, reportReceipt, pendingLabel, pendingSummary, stageBadgeSvg, stageDone, stageSummary, tallyStages, doneShare, workGroups, workBadgeSvg, openPendingStages, waitingByRegion, matchesStageFilter, NEXT_REPORT, NOT_STARTED_BADGE, WORK_DONE } from '../src/shared/survey/progress';
 describe('survey evidence and counting', () => {
   it('ignores malformed and impossible optional dates without normalizing them', () => {
     expect(latestDocumentationDate(['32/13/2026', '31/02/9999', '29/02/2025', ''])).toBeNull();
@@ -91,7 +91,7 @@ describe('progress summary and work list', () => {
   const pending = new Map([['A-004', [4]], ['A-005', [1, 2]], ['A-006', [1]]]);
   it('keeps Tiang apart from terpasang and ignores stale pending stages', () => {
     const tally = tallyStages(units, progress, pending);
-    expect(tally).toEqual({ total: 6, stages: [1, 2, 1, 1, 1], waiting: 1 });
+    expect(tally).toEqual({ total: 6, stages: [1, 2, 1, 1, 1, 0], waiting: 1 });
     expect(doneShare(tally)).toBe(17);
     expect(doneShare(tallyStages([], progress, null))).toBe(0);
     expect(openPendingStages(1, [1, 2])).toEqual([2]);
@@ -168,4 +168,24 @@ describe('progress summary and work list', () => {
     expect(galian.steps).toEqual(tally.steps);
     expect(todayTally(units, null).list).toEqual([]);
   });
+});
+
+it('separates held points from unstarted and partially recognized work in counts, filters and lists', () => {
+  const points = [
+    { nomor: 'A', cadangan: false },
+    { nomor: 'B', cadangan: false, findings: [1, 2] },
+    { nomor: 'C', cadangan: false, findings: [2] },
+    { nomor: 'D', cadangan: false },
+    { nomor: 'E', cadangan: true, findings: [1] },
+  ];
+  const accepted = new Map([['C', 1], ['D', 4]]);
+  const pending = new Map([['B', [1]]]);
+  const tally = tallyStages(points, accepted, pending);
+  expect(tally.stages).toEqual([1, 0, 0, 0, 1, 2]);
+  expect(doneShare(tally)).toBe(25);
+  const held = points.filter(p => matchesStageFilter(p, HELD, accepted));
+  expect(held.map(p => p.nomor)).toEqual(['B', 'C']);
+  expect(workGroups(points, accepted, pending).held).toEqual(held);
+  expect(points.filter(p => matchesStageFilter(p, 0, accepted))).toEqual([points[0]]);
+  expect(matchesStageFilter(points[2], 1, accepted)).toBe(false);
 });

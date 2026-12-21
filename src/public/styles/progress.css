@@ -197,6 +197,7 @@
 .stage-bar__s2 { background: var(--blue); }
 .stage-bar__s1 { background: #7fb4e0; }
 .stage-bar__s0 { background: var(--divider); }
+.stage-bar__s5 { background: #c12529; }
 
 .stage-legend {
     display: grid;

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { SurveyState } from '../state/survey.svelte';
   import { regionKey } from '../data/regions';
-  import { BUILD_STAGES, STAGE_COUNT_LABEL, matchesStageFilter, tallyStages, TODAY_ARROW, WORK_DONE, workBadgeSvg, workGroups, workStep, type SurveyProgress } from '../../shared/survey/progress';
+  import { HELD, BUILD_STAGES, STAGE_COUNT_LABEL, matchesStageFilter, tallyStages, TODAY_ARROW, WORK_DONE, workBadgeSvg, workGroups, workStep, type SurveyProgress } from '../../shared/survey/progress';
   import Shape from './Shape.svelte';
   // The atlas grid (RegionGrid) counted by build stage: same cells and silhouettes, the dots coloured
   // white / blue / green for not started / under way / terpasang (mockups/survey/j-sel-progres.html, C).
@@ -45,7 +45,7 @@
       {:else}<ul class="progress-next" aria-hidden="true">
         <li class="is-done" class:is-zero={!tally.stages[WORK_DONE]}><span class="progress-next__badge">{@html workBadgeSvg(WORK_DONE)}</span><span>Terpasang</span><b>{tally.stages[WORK_DONE]}<small>/{tally.total}</small></b></li>
         {#each next as step (step)}<li><span class="progress-next__badge">{@html workBadgeSvg(step)}</span><span>Perlu {BUILD_STAGES[step].toLowerCase()}</span><b>{groups.due[step].length}</b></li>{/each}
-        {#if groups.held.length}<li><span class="progress-next__badge"><svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.2" fill="#c12529"/><path d="M7 3.5v4" stroke="white" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="10.3" r=".95" fill="white"/></svg></span><span>Ditahan</span><b>{groups.held.length}</b></li>{/if}
+        {#if groups.held.length}<li><span class="progress-next__badge">{@html workBadgeSvg(HELD)}</span><span>Ditahan</span><b>{groups.held.length}</b></li>{/if}
         {#if groups.waiting.length}<li class="is-wait"><span class="progress-next__badge"><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.6" fill="#fff" stroke="currentColor" stroke-width="1.4"/><path d="M7 4.2V7l1.9 1.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Menunggu diperiksa</span><b>{groups.waiting.length}</b></li>{/if}
       </ul>{/if}
     </button>
