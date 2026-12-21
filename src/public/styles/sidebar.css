@@ -2063,4 +2063,3 @@ body.is-data-unavailable .atlas-summary {
 .repair-box b::after { content:' · '; }
 .repair-box svg { flex:none; width:19px; height:19px; }
 .repair-tag { display:inline-flex; width:fit-content; padding:3px 7px; border-radius:10px; background:#fff1dc; color:#943e08; font-size:12px; font-weight:700; }
-.repair-key svg { width:17px; height:17px; }
