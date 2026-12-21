@@ -1306,3 +1306,13 @@ button.today-chip {
     white-space: nowrap;
     text-overflow: ellipsis;
 }
+
+.stage-legend .repair-filter .stage-legend__btn[aria-pressed="true"] {
+    background: #fff3e4;
+    border-color: #edb574;
+    color: #943e08;
+}
+.stage-legend .repair-filter .stage-legend__btn[aria-pressed="true"] b { color: inherit; }
+@media (max-width: 375px) {
+    .stage-legend .repair-filter .stage-legend__label { white-space: normal; }
+}

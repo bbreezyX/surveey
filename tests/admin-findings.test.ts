@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { emptyState } from '../admin/src/api';
 import { toListPoint } from '../admin/src/list-points';
 import { toggleBatchGroup } from '../admin/src/batch-archive';
-import { recognized, recap, FINDING_LIMIT, matchingFindings } from '../admin/src/findings';
+import { recognized, recap, FINDING_LIMIT, matchingRepairs, matchingFindings } from '../admin/src/findings';
 
 test('the earliest finding holds all subsequent work without granting unbuilt stages', () => {
   expect(recognized(4, [3, 2])).toBe(1);
@@ -44,4 +44,16 @@ test('Cor selects the exact physical stage across pages and excludes active find
   expect(matchingFindings(rows, active, false, stages, '')).toEqual(cor);
   expect(matchingFindings(rows, active, true, stages, '')).toEqual([rows[4]]);
   expect(toggleBatchGroup(new Map(), cor.map(toListPoint), false, FINDING_LIMIT).next.size).toBe(120);
+});
+
+test('only completed, unheld points can open a repair and existing repairs can close without a feed', () => {
+  const rows = ['A', 'B', 'C', 'D'].map(id => ({
+    id, revision: 1, drafts: 0, state: { ...emptyState(), nomor: id },
+  }));
+  const stages = new Map([['A', 4], ['B', 3], ['C', 4], ['D', 4]]);
+  const repairs = { C: { id: 1, kind: 'Lampu mati', note: '' } };
+  const findings = { D: { id: 2, stages: [1], reason: 'Uji' } };
+  expect(matchingRepairs(rows, repairs, findings, false, stages)).toEqual([rows[0]]);
+  expect(matchingRepairs(rows, repairs, findings, true, new Map())).toEqual([rows[2]]);
+  expect(recap(rows.map(row => ({ id: row.id, nomor: row.id })), stages, findings).rows[3].accepted).toBe(2);
 });

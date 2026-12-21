@@ -1,3 +1,4 @@
+import { REPAIR_KINDS } from '../../shared/survey/repair';
 import type { SurveyPoint, SurveyProperties, RegionFeature } from '../../shared/survey/types';
 import { getPointFlags, STATUS_LABEL } from '../../shared/survey/status';
 import { buildDisplayParts, cleanKeterangan, toPengusulName } from '../../shared/survey/display';
@@ -25,14 +26,15 @@ export function parseSurveyCollection(value: unknown): SurveyPoint[] {
     if (tahun === null) throw new Error(`Tahun titik ${nomor} tidak valid.`);
     const text = (key: string) => String(props[key] ?? '').trim();
     const flags = getPointFlags(props);
+    const repair = !flags.cadangan && REPAIR_KINDS.find(kind => kind === props.PerluPerbaikan);
     const findings = !flags.cadangan && Array.isArray(props.TahapTemuan)
       ? [...new Set<number>(props.TahapTemuan.filter(s => Number.isInteger(s) && s >= 1 && s <= 4))].sort()
       : [];
     const display = buildDisplayParts(nomor, props.Keterangan, props['Lokasi Rekapan']);
     const nama = toPengusulName(props['Nama Anggota']) || 'Tanpa Nama';
     const koordinat = formatCoordPair(lat, lon);
-    const searchText = [nomor, findings.length ? 'temuan' : '', display.primary, display.secondary, display.desa.replace(/\s+/g, ''), nama, text('Jalur'), text('Tanggal Dokumentasi'), text('Alamat'), text('Keterangan'), koordinat, ...Object.entries(flags).filter(([, enabled]) => enabled).map(([flag]) => STATUS_LABEL[flag as keyof typeof STATUS_LABEL].search)].join(' ').toLowerCase();
-    return { ...(findings.length ? { findings } : {}), id: nomor, nomor, nama, jalur: text('Jalur'), alamat: text('Alamat'), keterangan: cleanKeterangan(props.Keterangan), tanggal: text('Tanggal Dokumentasi'), photo: text('Foto Survey Awal'), catatan: text('Catatan'), latNum: lat, lonNum: lon, kabupaten: '', tahun, display, koordinat, koordinatSingkat: flags.belum ? '' : koordinat, searchText, ...flags };
+    const searchText = [nomor, repair ? 'perlu perbaikan ' + repair : '', findings.length ? 'temuan' : '', display.primary, display.secondary, display.desa.replace(/\s+/g, ''), nama, text('Jalur'), text('Tanggal Dokumentasi'), text('Alamat'), text('Keterangan'), koordinat, ...Object.entries(flags).filter(([, enabled]) => enabled).map(([flag]) => STATUS_LABEL[flag as keyof typeof STATUS_LABEL].search)].join(' ').toLowerCase();
+    return { ...(repair ? { repair } : {}), ...(findings.length ? { findings } : {}), id: nomor, nomor, nama, jalur: text('Jalur'), alamat: text('Alamat'), keterangan: cleanKeterangan(props.Keterangan), tanggal: text('Tanggal Dokumentasi'), photo: text('Foto Survey Awal'), catatan: text('Catatan'), latNum: lat, lonNum: lon, kabupaten: '', tahun, display, koordinat, koordinatSingkat: flags.belum ? '' : koordinat, searchText, ...flags };
   });
 }
 function position(value: unknown): value is number[] { return Array.isArray(value) && value.length >= 2 && value.every(n => typeof n === 'number' && Number.isFinite(n)); }

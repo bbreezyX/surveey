@@ -4,7 +4,7 @@ import { parseCoordinateQuery, formatCoordPair } from '../src/shared/survey/coor
 import { legacyPhotoUrl } from '../src/shared/survey/media';
 import { latestDocumentationDate } from '../src/shared/survey/dates';
 import { finishingReportUrl, linkedNomor, linkedReport, progressReportUrl } from '../src/shared/survey/report';
-import { HELD, parsePending, parseProgress, parseToday, todayTally, reportReceipt, pendingLabel, pendingSummary, stageBadgeSvg, stageDone, stageSummary, tallyStages, doneShare, workGroups, workBadgeSvg, openPendingStages, waitingByRegion, matchesStageFilter, NEXT_REPORT, NOT_STARTED_BADGE, WORK_DONE } from '../src/shared/survey/progress';
+import { REPAIR, HELD, parsePending, parseProgress, parseToday, todayTally, reportReceipt, pendingLabel, pendingSummary, stageBadgeSvg, stageDone, stageSummary, tallyStages, doneShare, workGroups, workBadgeSvg, openPendingStages, waitingByRegion, matchesStageFilter, NEXT_REPORT, NOT_STARTED_BADGE, WORK_DONE } from '../src/shared/survey/progress';
 describe('survey evidence and counting', () => {
   it('ignores malformed and impossible optional dates without normalizing them', () => {
     expect(latestDocumentationDate(['32/13/2026', '31/02/9999', '29/02/2025', ''])).toBeNull();
@@ -189,4 +189,14 @@ it('separates held points from unstarted and partially recognized work in counts
   expect(workGroups(points, accepted, pending).held).toEqual(held);
   expect(points.filter(p => matchesStageFilter(p, 0, accepted))).toEqual([points[0]]);
   expect(matchesStageFilter(points[2], 1, accepted)).toBe(false);
+});
+
+it('filters repairs without subtracting them from the completed stage or counting them twice', () => {
+  const units = [{ nomor: 'A', cadangan: false, repair: 'Lampu mati' }, { nomor: 'B', cadangan: false }];
+  const progress = new Map([['A', 4], ['B', 4]]);
+  expect(units.filter(p => matchesStageFilter(p, REPAIR, progress))).toEqual([units[0]]);
+  expect(units.filter(p => matchesStageFilter(p, 4, progress))).toHaveLength(2);
+  const tally = tallyStages(units, progress, null);
+  expect(tally.stages.reduce((sum, n) => sum + n, 0)).toBe(2);
+  expect(doneShare(tally)).toBe('100,00');
 });

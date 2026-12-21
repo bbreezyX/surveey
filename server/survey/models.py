@@ -104,3 +104,12 @@ class Finding(models.Model):
     stages = models.JSONField()
     reason = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class Repair(models.Model):
+    """Active maintenance request. Its history lives in the append-only audit log."""
+    KINDS = ('Lampu mati', 'Lampu redup', 'Panel surya', 'Baterai', 'Tiang', 'Lainnya')
+    point = models.OneToOneField(Point, on_delete=models.PROTECT)
+    kind = models.CharField(max_length=32)
+    note = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)

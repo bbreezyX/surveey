@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { REPAIR_ICON } from '../../shared/survey/repair';
   import type { SurveyPoint, SurveyDataset } from '../../shared/survey/types';
   import { legacyPhotoUrl } from '../../shared/survey/media';
   import { googleMapsUrl } from '../../shared/survey/coordinates';
@@ -52,6 +53,9 @@
         {#if row.value}<div class="feature-popup__meta-row"><div class="meta-icon" aria-hidden="true"><Icon name={row.label === 'Alamat' ? 'location' : row.label.startsWith('Koordinat') ? 'coordinate' : row.label === 'Dokumentasi' ? 'calendar' : 'info'} size={16}/></div><div><dt>{row.label}</dt><dd>{row.value}</dd></div></div>{/if}
       {/each}
     </dl>
+    {#if point.repair}
+      <div class="repair-box">{@html REPAIR_ICON}<div><b>Perlu Perbaikan</b><span>{point.repair}</span></div></div>
+    {/if}
     {#if findings.length}
       <section class="finding">
         <h4><span aria-hidden="true">!</span>Temuan pekerjaan</h4>

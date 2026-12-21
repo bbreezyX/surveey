@@ -33,14 +33,14 @@
     {@const next = [0, 1, 2, 3].filter(step => groups.due[step].length)}
     {@const done = tally.total > 0 && tally.stages[WORK_DONE] === tally.total}
     {@const moved = todayIn?.get(name) ?? 0}
-    {@const filteredLabel = filter === null ? '' : `${tally.stages[filter]} dari ${tally.total} ${STAGE_COUNT_LABEL[filter].toLowerCase()}`}
+    {@const filteredLabel = filter === null ? '' : `${filteredPoints.length} dari ${tally.total} ${STAGE_COUNT_LABEL[filter].toLowerCase()}`}
     <button class="atlas-cell progress-cell" class:is-done={done} type="button" data-region={name} aria-label={filter !== null ? [name, done && filter === WORK_DONE ? `semua ${tally.total} titik terpasang` : filteredLabel, moved ? `${moved} progres hari ini` : '', 'buka daftar kerja'].filter(Boolean).join(', ') : [name, done ? `semua ${tally.total} titik terpasang` : `${tally.stages[WORK_DONE]} dari ${tally.total} terpasang`, groups.held.length ? `${groups.held.length} ditahan` : '', ...next.map(step => `${groups.due[step].length} perlu ${BUILD_STAGES[step].toLowerCase()}`), groups.waiting.length ? `${groups.waiting.length} menunggu diperiksa` : '', moved ? `${moved} progres hari ini` : '', 'buka daftar kerja'].filter(Boolean).join(', ')} onclick={() => onopen(name)}>
       {#if done || moved}<span class="progress-cell__corner" aria-hidden="true">{#if moved}<span class="today-chip">{@html TODAY_ARROW}{moved} hari ini</span>{/if}{#if done}<span class="progress-cell__check">{@html workBadgeSvg(WORK_DONE)}</span>{/if}</span>{/if}
       <span class="atlas-cell__shape"><Shape region={state.dataset.boundaries.find(region => regionKey(String(region.properties.KABUPATEN_)) === regionKey(name))} points={filteredPoints} kindOf={dotKind}/></span>
       <span class="atlas-cell__name">{name.replace(/^Kab\.\s+/i, '')}</span>
       {#if done && (filter === null || filter === WORK_DONE)}<span class="atlas-cell__meta is-done">Semua terpasang · {tally.total}</span>
       {:else if filter !== null}<ul class="progress-next" aria-hidden="true">
-        <li class:is-done={filter === WORK_DONE}><span class="progress-next__badge">{@html workBadgeSvg(filter)}</span><span>{STAGE_COUNT_LABEL[filter]}</span><b>{tally.stages[filter]}<small>/{tally.total}</small></b></li>
+        <li class:is-done={filter === WORK_DONE}><span class="progress-next__badge">{@html workBadgeSvg(filter)}</span><span>{STAGE_COUNT_LABEL[filter]}</span><b>{filteredPoints.length}<small>/{tally.total}</small></b></li>
       </ul>
       {:else}<ul class="progress-next" aria-hidden="true">
         <li class="is-done" class:is-zero={!tally.stages[WORK_DONE]}><span class="progress-next__badge">{@html workBadgeSvg(WORK_DONE)}</span><span>Terpasang</span><b>{tally.stages[WORK_DONE]}<small>/{tally.total}</small></b></li>

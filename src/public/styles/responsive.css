@@ -2586,3 +2586,7 @@ body.is-sidebar-collapsed .map-legend {
         font-size: 12.5px;
     }
 }
+
+.map-legend__pill:has(.repair-key) { gap:10px; padding-inline:10px; }
+.map-legend__pill:has(.repair-key) .map-legend__group { gap:8px; }
+.map-legend__pill:has(.repair-key) .map-legend__item { gap:4px; }

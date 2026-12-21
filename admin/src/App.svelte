@@ -8,7 +8,8 @@
   import EditorWing from './EditorWing.svelte';
   import FindingSheet from './FindingSheet.svelte';
   import FindingRecap from './FindingRecap.svelte';
-  import { FINDING_LIMIT, PROGRESS_FILTERS, matchingFindings, type Findings, type Unit } from './findings';
+  import { REPAIR_ICON } from '../../src/shared/survey/repair';
+  import { matchingRepairs, type Repairs, FINDING_LIMIT, PROGRESS_FILTERS, matchingFindings, type Findings, type Unit } from './findings';
   import BatchArchiveSheet from './BatchArchiveSheet.svelte';
   import Drafts from './Drafts.svelte';
   import Accounts from './Accounts.svelte';
@@ -47,6 +48,9 @@
   let mapPoints = $state.raw<MapPoint[]>([]);
   let creating = $state(false); let newPoint = $state<PointState>(emptyState()); let newReason = $state('');
   let findingMode = $state(false);
+  let repairMode = $state(false);
+  let repairs = $state.raw<Repairs>({});
+  let repairKind = $state('');
   let resolving = $state(false);
   let findings = $state.raw<Findings>({});
   let units = $state.raw<Unit[]>([]);
@@ -56,7 +60,7 @@
   let batchLimit = $derived(findingMode ? FINDING_LIMIT : BATCH_ARCHIVE_LIMIT);
   let searchPending = $state(false);
   let candidates = $state.raw<PointRow[]>([]);
-  let matching = $derived(matchingFindings(candidates, findings, resolving, progress, progressFilter));
+  let matching = $derived(repairMode ? matchingRepairs(candidates, repairs, findings, resolving, progress) : matchingFindings(candidates, findings, resolving, progress, progressFilter));
   let allMatchingSelected = $derived(matching.length > 0 && matching.every(row => batchSelected.has(row.id)));
   function showFindingPage(page: number) {
     total = matching.length;
@@ -84,6 +88,7 @@
     (region === 'BUNGO' && unit.nomor.toUpperCase().startsWith('MUARO BUNGO-'))));
   function selectable(point: ListPoint) {
     if (!findingMode) return !point.archived;
+    if (repairMode) return resolving ? !!repairs[point.id] : !repairs[point.id] && !findings[point.id] && progress.get(point.nomor) === 4;
     return resolving ? !!findings[point.id] : !point.archived && !point.cadangan && !findings[point.id];
   }
   let batchMode = $state(false);
@@ -191,13 +196,18 @@
   }
   function announce(text: string) { message = text; }
   function failed(e: unknown) { error = e instanceof Error ? e.message : 'Permintaan gagal.'; }
-  type PointsResponse = { units: Unit[]; findings: Findings; items: PointRow[]; total: number; page: number; pages: number; counts: Counts; pending_drafts: number; missing_photo: number; gaps: Record<string, number[]> };
+  type PointsResponse = { repairs: Repairs; units: Unit[]; findings: Findings; items: PointRow[]; total: number; page: number; pages: number; counts: Counts; pending_drafts: number; missing_photo: number; gaps: Record<string, number[]> };
   function applyPointsResponse(result: PointsResponse) {
     if (!findingMode) {
       points = result.items; total = result.total; listPage = result.page; pages = result.pages;
     }
     counts = result.counts; gaps = result.gaps;
     pendingDrafts = result.pending_drafts ?? 0; missingPhoto = result.missing_photo ?? 0;
+    if (repairMode && batchSelectedList.some(item => repairs[item.id]?.id !== result.repairs[item.id]?.id)) {
+      clearBatchSelection();
+      batchError = 'Status perbaikan berubah. Pilih ulang titik.';
+    }
+    repairs = result.repairs ?? {};
     if (findingMode && batchSelectedList.some(item => findings[item.id]?.id !== result.findings[item.id]?.id)) {
       clearBatchSelection();
       batchError = 'Temuan berubah. Pilih ulang titik yang akan diproses.';
@@ -337,31 +347,41 @@
     } catch(e) { failed(e); }
   }
   function startCreate() { closeBatchMode(); creating = true; detail = undefined; editor = undefined; backdrop?.setSelected(null); newPoint = emptyState(); newReason = ''; pane = 'edit'; }
-  function openFindings(resolve: boolean) {
+  function openFindings(resolve: boolean, repair = false) {
+    repairMode = repair;
     clearBatchSelection();
     progressFilter = ''; candidates = [];
     batchMode = true; findingMode = true; resolving = resolve;
     creating = false; tidying = ''; message = ''; pendingOnly = false;
-    status = resolve ? 'temuan' : 'resmi'; archived = false;
+    status = resolve ? (repair ? 'perbaikan' : 'temuan') : 'resmi'; archived = false;
     pane = 'edit'; refresh();
   }
   async function saveFindings(stages: number[], reason: string) {
     if (!canPublish || !findingMode || busy || searchPending || !batchSelected.size) return;
     submitting = true; batchError = '';
-    const items = batchSelectedList.map(({ id, revision }) => ({ id, revision, finding: findings[id]?.id ?? 0 }));
+    const items = batchSelectedList.map(({ id, revision }) => repairMode
+      ? { id, revision, repair: repairs[id]?.id ?? 0 }
+      : { id, revision, finding: findings[id]?.id ?? 0 });
     const resolve = resolving;
     try {
+      if (repairMode) {
+        await api('points/repairs', 'POST', { items, kind: repairKind, note: reason, resolve });
+        q = '';
+        openFindings(!resolve, true);
+        announce(resolve ? `Perbaikan selesai untuk ${items.length} titik.` : `${items.length} titik ditandai Perlu Perbaikan.`);
+        return;
+      }
       await api('points/findings', 'POST', { items, stages, reason, resolve });
       q = '';
       openFindings(!resolve);
       announce(resolve ? `Perbaikan ${items.length} titik diverifikasi.` : `Temuan disimpan untuk ${items.length} titik.`);
-    } catch(e) { batchError = e instanceof Error ? e.message : 'Temuan gagal disimpan.'; }
+    } catch(e) { batchError = e instanceof Error ? e.message : 'Perubahan gagal disimpan.'; }
     finally { submitting = false; }
   }
   function closeBatchMode() {
     const wasFinding = findingMode;
     if (wasFinding) { pane = 'list'; status = ''; progressFilter = ''; candidates = []; }
-    findingMode = false; resolving = false; batchMode = false; batchReason = '';
+    findingMode = false; repairMode = false; resolving = false; batchMode = false; batchReason = '';
     if (wasFinding) refresh();
     clearBatchSelection();
   }
@@ -369,7 +389,7 @@
     if (batchMode) { closeBatchMode(); return; }
     batchMode = true; creating = false; tidying = ''; batchError = ''; batchLimitHit = false; error = '';
   }
-  function clearBatchSelection() { batchSelected = new Map(); batchLimitHit = false; batchError = ''; }
+  function clearBatchSelection() { repairKind = ''; batchSelected = new Map(); batchLimitHit = false; batchError = ''; }
   function toggleBatchSelectPoint(point: ListPoint) {
     const result = toggleBatchPoint(batchSelected, point, findingMode && resolving, batchLimit);
     batchSelected = result.next; batchLimitHit = result.limited; batchError = '';
@@ -475,7 +495,7 @@
   </nav>{/if}
   {#if account && page === 'points'}<div class="panes" role="group" aria-label="Tampilan">
     <button type="button" aria-pressed={pane === 'list'} onclick={() => pane = 'list'}>Daftar</button>
-    <button type="button" aria-pressed={pane === 'edit'} onclick={() => pane = 'edit'}>{findingMode ? `Temuan (${batchSelectedList.length})` : batchMode ? (batchSelectedList.length ? `Arsipkan (${batchSelectedList.length})` : 'Arsipkan') : 'Sunting'}</button>
+    <button type="button" aria-pressed={pane === 'edit'} onclick={() => pane = 'edit'}>{findingMode ? `${repairMode ? 'Perbaikan' : 'Temuan'} (${batchSelectedList.length})` : batchMode ? (batchSelectedList.length ? `Arsipkan (${batchSelectedList.length})` : 'Arsipkan') : 'Sunting'}</button>
     <button type="button" aria-pressed={pane === 'photo'} onclick={() => pane = 'photo'} disabled={!findingMode && (batchMode || (!editor && !creating))}>{findingMode ? 'Rekap' : 'Foto & Lokasi'}</button>
   </div>{/if}
   {#if idleWarningMinutes !== null}
@@ -493,9 +513,9 @@
     <section class="editor sheet-body">
       {#if findingMode}
         {#key resolving + '-' + (batchSelectedList.length > 0)}
-          <FindingSheet items={batchSelectedList} {points} {findings} busy={busy || searchPending} error={batchError} resolve={resolving}
+          <FindingSheet {repairMode} {repairs} bind:repairKind items={batchSelectedList} {points} {findings} busy={busy || searchPending} error={batchError} resolve={resolving}
             {progress} ready={progressReady} limitHit={batchLimitHit} onClose={closeBatchMode}
-            onList={() => pane = 'list'} onSwitch={() => openFindings(!resolving)}
+            onList={() => pane = 'list'} onSwitch={() => openFindings(!resolving, repairMode)}
             onRemove={removeBatchItem} onSubmit={saveFindings}/>
         {/key}
       {:else if batchMode}
@@ -603,7 +623,7 @@
   </section>{/if}
 
   {#if showWings}
-    <aside class="wing wing-l" aria-label="Daftar Titik" in:fold={{ side: 'left', delay: 380 }} out:foldAway={{ side: 'left' }}>
+    <aside class="wing wing-l" class:repairing={repairMode} aria-label="Daftar Titik" in:fold={{ side: 'left', delay: 380 }} out:foldAway={{ side: 'left' }}>
       <search>
         <form class="list-filter" onsubmit={event => { event.preventDefault(); refresh(); }}>
           <label class="panel-search"><span class="visually-hidden">Cari Titik</span>
@@ -616,7 +636,9 @@
           </div>
           {#if findingMode}
             <div class="filter-row">
-              {#if progressReady}
+              {#if repairMode}
+                <span class="progress-unavailable">{resolving ? 'Perbaikan aktif' : progressReady ? 'Terpasang · 4/4' : 'Menunggu data progres pemasangan'}</span>
+              {:else if progressReady}
                 <Select variant="pill" label="Progres fisik" value={progressFilter} onchange={chooseProgress} options={PROGRESS_FILTERS}/>
               {:else}<span class="progress-unavailable">Filter progres fisik belum tersedia</span>{/if}
             </div>
@@ -632,6 +654,9 @@
         <button type="button" class="btn-ghost finding-link" onclick={() => { openFindings(status === 'temuan'); if (narrow()) pane = 'list'; }}>
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v6m0 4h.01"/></svg>
           <span>Temuan pekerjaan</span><b>{Object.keys(findings).length} aktif</b>
+        </button>
+        <button type="button" class="btn-ghost finding-link repair-link" onclick={() => { openFindings(false, true); if (narrow()) pane = 'list'; }}>
+          {@html REPAIR_ICON} Perlu Perbaikan <b>{Object.keys(repairs).length} aktif</b>
         </button>
       {/if}
       {#if counts}
@@ -658,7 +683,7 @@
       {/if}
       <div class="atlas-summary">
         <p><b>{total}</b> Titik Ditemukan</p>
-        <button type="button" class="text-action" class:text-action--danger={batchMode} aria-pressed={batchMode} disabled={submitting} onclick={toggleBatchMode}>{findingMode ? 'Tutup Temuan' : batchMode ? 'Selesai Pilih' : 'Arsipkan Massal'}</button>
+        <button type="button" class="text-action" class:text-action--danger={batchMode} aria-pressed={batchMode} disabled={submitting} onclick={toggleBatchMode}>{repairMode ? 'Tutup' : findingMode ? 'Tutup Temuan' : batchMode ? 'Selesai Pilih' : 'Arsipkan Massal'}</button>
       </div>
       {#if findingMode && matching.length}
         <button type="button" class="btn-ghost all-matches" disabled={busy || searchPending || matching.length > FINDING_LIMIT}
@@ -724,7 +749,7 @@
                       type="button"
                       disabled={batchMode && (!selectable(point) || submitting || loadingList || searchPending)}
                       aria-pressed={batchMode ? picked : detail?.id === point.id}
-                      aria-label={[`Titik ${point.display.code}`, badgeOf(editorState(point)).label, point.drafts ? 'Ada Draf Menunggu' : '', point.display.primary, findingLabel, stage ? stageSummary(stage) : '', waiting ? pendingSummary(waiting) : ''].filter(Boolean).join('. ')}
+                      aria-label={[`Titik ${point.display.code}`, badgeOf(editorState(point)).label, point.drafts ? 'Ada Draf Menunggu' : '', point.display.primary, findingLabel, repairs[point.id]?.kind, stage ? stageSummary(stage) : '', waiting ? pendingSummary(waiting) : ''].filter(Boolean).join('. ')}
                       onclick={() => batchMode ? toggleBatchSelectPoint(point) : select(point.id)}
                     >
                       <span class="atlas-unit" class:is-active={!batchMode && detail?.id === point.id} class:is-batch-selected={picked} class:is-cadangan={point.cadangan} class:is-duplikat={point.duplikat} class:is-belum={point.belum} class:is-arsip={point.archived}>
@@ -737,8 +762,9 @@
                         {:else}<span class="atlas-pt__coord">{point.koordinat.split(', ')[0]}<br/>{point.koordinat.split(', ')[1]}</span>{/if}
                         {#if point.drafts}<span class="atlas-pt__draft">{point.drafts > 1 ? `${point.drafts} Draf` : 'Ada Draf'}</span>{/if}
                       </span>
-                      {#if stage || waiting || finding}<span class="atlas-pt__stages" aria-hidden="true">
+                      {#if stage || waiting || finding || repairs[point.id]}<span class="atlas-pt__stages" aria-hidden="true">
                         {#if stage}<span class="atlas-pt__stage" class:is-done={stageDone(stage)}>{@html stageBadgeSvg(stage)}{stageSummary(stage)}</span>{/if}
+                        {#if repairs[point.id]}<span class="atlas-pt__stage repair-label">{@html REPAIR_ICON}{repairs[point.id].kind}</span>{/if}
                         {#if finding}<span class="atlas-pt__stage finding-label" title={finding.reason}>{findingLabel}</span>{/if}
                         {#if waiting}<span class="atlas-pt__stage is-pending" title={pendingSummary(waiting)}>{@html PENDING_CLOCK_SVG}{pendingLabel(waiting)}</span>{/if}
                       </span>{/if}
@@ -755,7 +781,7 @@
       {#if batchMode}
         <div class="batch-mobile-bar">
           <span><b>{batchSelectedList.length}</b> titik dipilih</span>
-          <button type="button" class="btn-primary" class:btn-primary--danger={!findingMode} disabled={!batchSelectedList.length} onclick={() => pane = 'edit'}>{findingMode ? 'Tinjau Temuan' : 'Tinjau & Arsipkan'}</button>
+          <button type="button" class="btn-primary" class:btn-primary--danger={!findingMode} disabled={!batchSelectedList.length} onclick={() => pane = 'edit'}>{repairMode ? 'Tinjau Perbaikan' : findingMode ? 'Tinjau Temuan' : 'Tinjau & Arsipkan'}</button>
         </div>
       {/if}
       <div class="list-pager">
@@ -767,7 +793,7 @@
     <aside class="wing wing-r" aria-label={findingMode ? 'Rekap progres' : 'Foto dan Lokasi'} in:fold={{ side: 'right', delay: 460 }} out:foldAway={{ side: 'right' }}>
       <div class="wing-scroll">
         {#if findingMode}
-          <FindingRecap units={areaUnits} {progress} {findings} ready={progressReady} area={regions.find(r => r.value === region)?.label ?? 'Provinsi Jambi'}/>
+          <FindingRecap {repairMode} {repairKind} {resolving} selected={batchSelectedList} {repairs} units={areaUnits} {progress} {findings} ready={progressReady} area={regions.find(r => r.value === region)?.label ?? 'Provinsi Jambi'}/>
         {:else if batchMode}<div class="wing-empty"><h3>Arsipkan Massal</h3><p>Foto survei, koordinat, dan riwayat titik tetap tersimpan aman. Titik yang diarsipkan keluar dari peta publik dan masih dapat dipulihkan lewat riwayat revisi.</p></div>
         {:else if editor}{#key editor}<EditorWing {editor} canRevoke={account?.role === 'owner'} nearby={mapPoints}/>{/key}
         {:else if creating}<section class="wing-section"><h3>Lokasi</h3><CoordinateMap bind:lat={newPoint.lat} bind:lon={newPoint.lon} disabled={submitting} nearby={mapPoints}/></section>

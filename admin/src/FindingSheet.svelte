@@ -1,11 +1,13 @@
 <script lang="ts">
+  import { REPAIR_KINDS, REPAIR_ICON } from '../../src/shared/survey/repair';
+  import type { Repairs } from './findings';
   import type { PointRow } from './api';
   import { BUILD_STAGES, type SurveyProgress } from '../../src/shared/survey/progress';
   import type { BatchArchiveItem } from './batch-archive';
   import { FINDING_LIMIT, recognized, type Findings } from './findings';
 
-  let { items, points, findings, busy, error, resolve, progress, ready, limitHit, onClose, onList, onSwitch, onRemove, onSubmit }: {
-    items: BatchArchiveItem[]; points: PointRow[]; findings: Findings; busy: boolean; error: string; resolve: boolean;
+  let { repairMode, repairs, repairKind = $bindable(), items, points, findings, busy, error, resolve, progress, ready, limitHit, onClose, onList, onSwitch, onRemove, onSubmit }: {
+    repairMode: boolean; repairs: Repairs; repairKind: string; items: BatchArchiveItem[]; points: PointRow[]; findings: Findings; busy: boolean; error: string; resolve: boolean;
     progress: SurveyProgress; ready: boolean; limitHit: boolean;
     onClose: () => void; onList: () => void; onSwitch: () => void; onRemove: (id: string) => void;
     onSubmit: (stages: number[], reason: string) => void;
@@ -26,21 +28,33 @@
   let stages = $state<number[]>([]);
   let reason = $state('');
   let first = $derived(Math.min(...stages));
-  let count = $derived(Object.keys(findings).length);
+  let count = $derived(Object.keys(repairMode ? repairs : findings).length);
+  let noteRequired = $derived(!repairMode || resolve || repairKind === 'Lainnya');
 </script>
 
 <div class="edit-head">
-  <div class="edit-title"><h2>Temuan pekerjaan</h2><p class="edit-id">Khusus Admin Survey · Maksimal {FINDING_LIMIT} titik sekali simpan</p></div>
+  <div class="edit-title"><h2>{#if repairMode}<span class="repair-title">{@html REPAIR_ICON} Perlu Perbaikan</span>{:else}Temuan pekerjaan{/if}</h2><p class="edit-id">{repairMode ? 'Progres pemasangan tetap dihitung' : `Khusus Admin Survey · Maksimal ${FINDING_LIMIT} titik sekali simpan`}</p></div>
   <button type="button" class="btn-ghost" disabled={busy} onclick={onClose}>Tutup</button>
 </div>
 {#if error}<p class="notice-error edit-notice" role="alert">{error}</p>{/if}
 <form class="edit-form" onsubmit={e => { e.preventDefault(); onSubmit(stages, reason.trim()); }}>
   <div class="edit-scroll">
     <div class="modes">
-      <button type="button" aria-pressed={!resolve} disabled={busy || items.length > 0} onclick={() => resolve && onSwitch()}>Tandai temuan</button>
-      <button type="button" aria-pressed={resolve} disabled={busy || items.length > 0} onclick={() => !resolve && onSwitch()}>Temuan aktif ({count})</button>
+      <button type="button" aria-pressed={!resolve} disabled={busy || items.length > 0} onclick={() => resolve && onSwitch()}>{repairMode ? 'Tandai kerusakan' : 'Tandai temuan'}</button>
+      <button type="button" aria-pressed={resolve} disabled={busy || items.length > 0} onclick={() => !resolve && onSwitch()}>{repairMode ? 'Perbaikan' : 'Temuan'} aktif ({count})</button>
     </div>
-    {#if !resolve && items.length}
+    {#if repairMode && !resolve && items.length}
+      <fieldset disabled={busy}>
+        <legend>Jenis kerusakan</legend>
+        <div class="choices repair-choices">
+          {#each REPAIR_KINDS as kind}
+            <label><input type="radio" name="kind" value={kind} bind:group={repairKind}/>{kind}</label>
+          {/each}
+        </div>
+      </fieldset>
+    {:else if repairMode}
+      <p class="hint">{resolve ? 'Pilih titik yang sudah diperbaiki dan tulis hasil pemeriksaan.' : 'Pilih titik terpasang dari daftar. Titik yang ditahan atau sudah ditandai tidak disertakan.'}</p>
+    {:else if !resolve && items.length}
       <fieldset disabled={busy}>
         <legend>Tahap yang tidak sesuai</legend>
         <div class="choices">
@@ -58,8 +72,8 @@
       <p class="hint">Pilih titik yang perbaikannya sudah diverifikasi. Semua tahap yang ditahan di titik tersebut akan dihitung kembali sesuai progres fisik.</p>
     {/if}
     {#if items.length}
-      <label class="field">{resolve ? 'Catatan verifikasi' : 'Catatan temuan'}
-        <textarea bind:value={reason} rows="2" maxlength="1500" required disabled={busy} placeholder={resolve ? 'Tuliskan hasil pemeriksaan ulang' : 'Jelaskan ketidaksesuaian di lapangan'}></textarea>
+      <label class="field">{resolve ? 'Catatan verifikasi' : repairMode ? 'Catatan internal' : 'Catatan temuan'}{noteRequired ? ' *' : ' (opsional)'}
+        <textarea bind:value={reason} rows="2" maxlength="1500" required={noteRequired} disabled={busy} placeholder={resolve ? 'Tuliskan hasil pemeriksaan ulang' : repairMode ? 'Catatan untuk admin, tidak tampil di peta' : 'Jelaskan ketidaksesuaian di lapangan'}></textarea>
       </label>
     {/if}
     <div class="selection"><b>{items.length} titik dipilih</b><button type="button" class="text-action pick" onclick={onList}>Pilih titik</button></div>
@@ -69,13 +83,18 @@
       {@const accepted = recognized(physical, resolve ? findings[item.id]?.stages ?? [] : stages)}
       <div class="chosen">
         <div><b>{item.nomor}</b>
-          {#if resolve}<p>{findings[item.id]?.reason}</p>{/if}
-          {#if ready}<small>Fisik {physical}/4 · {resolve ? 'Diakui sekarang' : 'Diakui setelah ditandai'} {accepted}/4</small>{/if}
+          {#if repairMode}
+            {#if resolve}<p>{repairs[item.id]?.kind}{repairs[item.id]?.note ? ' · ' + repairs[item.id].note : ''}</p>{/if}
+            <small>{resolve ? 'Progres tidak berubah' : 'Terpasang · Progres tetap 4/4'}</small>
+          {:else if resolve}<p>{findings[item.id]?.reason}</p>{/if}
+          {#if ready && !repairMode}<small>Fisik {physical}/4 · {resolve ? 'Diakui sekarang' : 'Diakui setelah ditandai'} {accepted}/4</small>{/if}
         </div>
         <button type="button" disabled={busy} aria-label={'Lepas ' + item.nomor} onclick={() => onRemove(item.id)}>×</button>
       </div>
     {:else}
-      {#if resolve && groups.length}
+      {#if repairMode}
+        {#if resolve && !count}<p class="hint">Belum ada perbaikan aktif.</p>{/if}
+      {:else if resolve && groups.length}
         {#each groups as group}
           <details open class="group">
             <summary>{group.stages} · {group.numbers.length} titik di halaman ini</summary>
@@ -89,9 +108,9 @@
     {/each}
   </div>
   <div class="edit-foot">
-    <p>{resolve ? 'Verifikasi tercatat di Audit.' : 'Progres fisik tetap tersimpan.'}</p>
-    <div class="edit-foot__actions"><button type="submit" class="btn-primary" disabled={busy || !items.length || !reason.trim() || (!resolve && !stages.length)}>
-      {busy ? 'Mohon tunggu…' : resolve ? 'Verifikasi perbaikan' : 'Tandai temuan'} ({items.length})
+    <p>{repairMode ? 'Progres tetap dihitung.' : resolve ? 'Verifikasi tercatat di Audit.' : 'Progres fisik tetap tersimpan.'}</p>
+    <div class="edit-foot__actions"><button type="submit" class="btn-primary" class:repair-submit={repairMode} disabled={busy || !items.length || (noteRequired && !reason.trim()) || (!resolve && (repairMode ? !repairKind : !stages.length))}>
+      {busy ? 'Mohon tunggu…' : repairMode ? (resolve ? 'Selesaikan perbaikan' : 'Tandai Perlu Perbaikan') : resolve ? 'Verifikasi perbaikan' : 'Tandai temuan'} ({items.length})
     </button></div>
   </div>
 </form>
@@ -118,4 +137,11 @@
   .chosen button { font-size:20px; }
   .chosen p, .hint, small { margin:5px 0; font-size:13px; color:#526273; line-height:1.5; }
   @media(max-width:450px) { .choices { grid-template-columns: 1fr 1fr; } }
+  .choices.repair-choices {grid-template-columns:1fr 1fr; margin-bottom:14px}
+  .repair-choices label {justify-content:flex-start;padding-left:10px}
+  .repair-choices label:has(:checked) {background:#fff5e6;border-color:#df7818;color:#943e08}
+  .repair-choices input {accent-color:#b74a00}
+  .repair-title {display:flex;align-items:center;gap:6px}
+  .repair-title :global(svg) {width:24px;height:24px}
+  .btn-primary.repair-submit {background:#ad4500}
 </style>

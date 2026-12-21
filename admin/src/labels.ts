@@ -37,6 +37,8 @@ export function formatPointFieldValue(key: string, value: unknown): string {
 
 export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'point.published': 'Titik Diterbitkan',
+  'repair.opened': 'Perlu Perbaikan',
+  'repair.resolved': 'Perbaikan Selesai',
   'finding.opened': 'Temuan Ditandai',
   'finding.resolved': 'Perbaikan Diverifikasi',
   'point.created': 'Titik Dibuat',

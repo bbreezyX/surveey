@@ -750,3 +750,10 @@ a.btn-ghost { display: inline-flex; align-items: center; text-decoration: none; 
 .wing-l .all-matches { margin: 0 16px 8px; color: var(--blue-deep); border-color: var(--blue); background: var(--blue-tint); }
 .wing-l .all-matches:hover { background: #daeefe; }
 .progress-unavailable { padding: 8px 0; color: var(--muted); font-size: 13px; }
+.wing-l .repair-link, .repairing .batch-bar, .atlas-pt__stage.repair-label {
+  background: #fff6e9; border-color: #f6c58c; color: #943e08;
+}
+.wing-l .repair-link:hover { background: #ffebce; }
+.repair-link svg, .repair-label svg { width: 18px; height: 18px; flex: none; }
+.repairing .atlas-pt.is-batch-selected { background:#fff6e9; box-shadow:inset 0 0 0 1px #f6bc74; }
+.repairing .atlas-pt .atlas-unit.is-batch-selected { background:#b74a00; border-color:#b74a00; }

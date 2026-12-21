@@ -33,3 +33,14 @@ it('preserves the existing entire dataset without changing counting semantics', 
   // 21 since MUARO JAMBI-MESTONG-PELEMPANG-002 got its own coordinates in the admin.
   expect(points.filter(p => p.duplikat).length).toBe(21);
 });
+
+it('parses the repair label without holding installation progress', () => {
+  const parse = (kind: string) => parseSurveyCollection(collection([
+    { ...feature, properties: { ...feature.properties, PerluPerbaikan: kind } },
+  ]))[0];
+  const point = parse('Lampu mati');
+  expect(point.repair).toBe('Lampu mati');
+  expect(point.findings).toBeUndefined();
+  expect(point.searchText).toContain('perlu perbaikan lampu mati');
+  expect(parse('Unknown').repair).toBeUndefined();
+});

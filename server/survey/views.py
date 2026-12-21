@@ -21,7 +21,7 @@ from django.views.decorators.http import require_http_methods
 from delivery import storage
 from delivery.models import ActivePublication, Publication, PublishedMedia
 from .domain import Problem, text, identifier, counts, nomor_gaps, nomor_prefix, parse_coordinate_query, matches_search_query
-from .models import Account, Point, Draft, Revision, Observation, ObservationEvidence, Photo, AuditEvent, Finding
+from .models import Account, Point, Draft, Revision, Observation, ObservationEvidence, Photo, AuditEvent, Finding, Repair
 from .security import permission, establish, throttle
 from .media import store_photo, MAX_BYTES
 from .login_assets import login_assets
@@ -154,6 +154,8 @@ def filtered_points(request, *, for_export=False):
     # The official allocation: what the overview counts and what the Excel export holds.
     if for_export or status == 'resmi':
         return rows.filter(archived=False).exclude(state__status='Cadangan')
+    if status == 'perbaikan':
+        return rows.filter(repair__isnull=False)
     if status == 'temuan':
         return rows.filter(finding__isnull=False)
     if status == 'pasti':
@@ -206,6 +208,8 @@ def point_list_payload(request):
         'total': total, 'page': page, 'pages': pages, 'counts': counts(p['state'] for p in summary),
         'units': [{'id': str(p['id']), 'nomor': p['nomor']} for p in summary
                   if not p['archived'] and p['state'].get('status') != 'Cadangan'],
+        'repairs': {str(r.point_id): {'id': r.pk, 'kind': r.kind, 'note': r.note}
+                    for r in Repair.objects.all()} if request.user.role in ('owner', 'publisher') else {},
         'findings': {str(f.point_id): {'id': f.pk, 'stages': f.stages, 'reason': f.reason}
                      for f in Finding.objects.all()},
         'pending_drafts': pending_drafts, 'missing_photo': missing_photo,
@@ -624,4 +628,11 @@ def asset(request, filename):
 def findings(request):
     data = body(request, ['items', 'stages', 'reason', 'resolve'])
     services.change_findings(request.user, **data)
+    return response({'changed': len(data['items'])})
+
+
+@api(['POST'])
+def repairs(request):
+    data = body(request, ['items', 'kind', 'note', 'resolve'])
+    services.change_repairs(request.user, **data)
     return response({'changed': len(data['items'])})

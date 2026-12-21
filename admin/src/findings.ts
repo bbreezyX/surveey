@@ -42,3 +42,10 @@ export function matchingFindings(candidates: PointRow[], findings: Findings, res
     return !progressFilter || physical === Number(progressFilter);
   });
 }
+
+export type Repairs = Record<string, { id: number; kind: string; note: string }>;
+
+export function matchingRepairs(rows: PointRow[], repairs: Repairs, findings: Findings, resolving: boolean, progress: SurveyProgress) {
+  return rows.filter(({ id, state }) => resolving ? !!repairs[id] :
+    !repairs[id] && !findings[id] && !state.archived && state.status !== 'Cadangan' && progress.get(state.nomor) === 4);
+}

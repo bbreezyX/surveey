@@ -40,8 +40,11 @@ def points(request):
     publication_id = active['publication_id']
     findings = finding_stages()
     checksum = active['publication__checksum']
-    if findings:
-        checksum = hashlib.sha256((checksum + json.dumps(findings)).encode()).hexdigest()
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT point_id, kind FROM delivery_repairs ORDER BY point_id')
+        repairs = {str(uuid.UUID(str(pk))): kind for pk, kind in cursor.fetchall()}
+    if findings or repairs:
+        checksum = hashlib.sha256((checksum + json.dumps([findings, repairs])).encode()).hexdigest()
     etag = f'"{checksum}"'
     if request.headers.get('If-None-Match') == etag:
         response = HttpResponse(status=304)
@@ -51,13 +54,16 @@ def points(request):
         geojson = Publication.objects.values_list('geojson', flat=True).get(pk=publication_id)
         for feature in geojson.get('features', []):
             properties = feature.get('properties', {})
+            repair = repairs.get(properties.get('fid'))
+            if repair and properties.get('Status') != 'Cadangan':
+                properties['PerluPerbaikan'] = repair
             stages = findings.get(properties.get('fid'))
             if stages and properties.get('Status') != 'Cadangan':
                 properties['TahapTemuan'] = stages
         response = HttpResponse(json.dumps(geojson, ensure_ascii=False, separators=(',', ':')), content_type='application/geo+json')
     response['ETag'] = etag
     response['Cache-Control'] = 'public, max-age=0, must-revalidate'
-    if findings:
+    if findings or repairs:
         response['X-Findings-Version'] = checksum
     response['X-Publication-ID'] = str(publication_id)
     return response

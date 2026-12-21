@@ -593,3 +593,58 @@ def change_findings(actor, items, stages, reason, resolve):
     else:
         Finding.objects.bulk_create([Finding(point=p, stages=sorted(stages), reason=note) for p in points])
     AuditEvent.objects.bulk_create(events)
+
+
+def installed_numbers():
+    """Get authoritative installation status before taking any database locks."""
+    try:
+        request = urllib.request.Request('https://www.esdm.cloud/api/public/survey-progress', headers={
+            'User-Agent': 'SurveyPJUTS/1.0 (+https://survey.esdm.cloud/)', 'Accept': 'application/json',
+        })
+        with urllib.request.urlopen(request, timeout=8) as response:
+            stages = json.load(response)['stages']
+        return {number for number, stage in stages.items() if stage == 4}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise Problem('Progres pemasangan belum bisa diperiksa. Coba lagi nanti.', 503) from exc
+
+
+def change_repairs(actor, items, kind, note, resolve):
+    from .models import Repair, Finding
+
+    permission(actor, 'publish')
+    if type(resolve) is not bool or not isinstance(items, list) or not 1 <= len(items) <= 500:
+        raise Problem('Pilih 1–500 titik.')
+    if (resolve and kind != '') or (not resolve and kind not in Repair.KINDS):
+        raise Problem('Jenis kerusakan tidak valid.')
+    note = text(note, 'Catatan', 1500, required=resolve or kind == 'Lainnya')
+    selected = {}
+    for item in items:
+        if not isinstance(item, dict) or type(item.get('revision')) is not int or type(item.get('repair')) is not int:
+            raise Problem('Pilihan titik tidak valid.')
+        selected[identifier(item.get('id'))] = item
+    installed = set() if resolve else installed_numbers()
+    with transaction.atomic():
+        points = list(Point.objects.select_for_update().filter(pk__in=selected).order_by('pk'))
+        if len(points) != len(items):
+            raise Problem('Ada titik ganda atau tidak ditemukan.')
+        existing = {r.point_id: r for r in Repair.objects.filter(point_id__in=selected)}
+        if not resolve and Finding.objects.filter(point_id__in=selected).exists():
+            raise Problem('Titik dengan temuan aktif tidak bisa ditandai untuk perbaikan.', 409)
+        events = []
+        for point in points:
+            item = selected[str(point.pk)]
+            current = existing.get(point.pk)
+            if (point.revision != item['revision'] or bool(current) != resolve
+                    or item['repair'] != (current.pk if current else 0)):
+                raise Problem('Status berubah. Muat ulang dan periksa pilihan.', 409)
+            if not resolve and (point.archived or point.state.get('status') == 'Cadangan' or point.nomor not in installed):
+                raise Problem('Pilih hanya titik resmi yang sudah terpasang.', 409)
+            events.append(AuditEvent(actor=actor, target=str(point.pk), reason=note,
+                action='repair.resolved' if current else 'repair.opened',
+                before={'nomor': point.nomor, 'kind': current.kind, 'note': current.note} if current else None,
+                after=None if current else {'nomor': point.nomor, 'kind': kind}))
+        if resolve:
+            Repair.objects.filter(pk__in=[r.pk for r in existing.values()]).delete()
+        else:
+            Repair.objects.bulk_create([Repair(point=p, kind=kind, note=note) for p in points])
+        AuditEvent.objects.bulk_create(events)

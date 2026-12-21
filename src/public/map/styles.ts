@@ -11,6 +11,7 @@ import type { FeatureLike } from 'ol/Feature';
 import type { SurveyPoint } from '../../shared/survey/types';
 import { toDisplayCase } from '../../shared/survey/display';
 import * as symbols from './pin-symbols';
+import { REPAIR_ICON } from '../../shared/survey/repair';
 import { stageBadgeSvg, stageDone, type SurveyProgress } from '../../shared/survey/progress';
 import { regionKey } from '../data/regions';
 const cache = new Map<string, Style[]>();
@@ -25,7 +26,7 @@ export function pointStyle(point: SurveyPoint, resolution: number, selected = fa
   // admits stages 1 to 4, and each one draws its own badge.
   const badge = kind === 'cadangan' ? 0 : stage;
   const hasFinding = !!point.findings?.length;
-  const key = `${hasFinding}|${kind}|${dot ? radius : 'pin'}|${selected}|${hovered}|${badge}`;
+  const key = `${!!point.repair}|${hasFinding}|${kind}|${dot ? radius : 'pin'}|${selected}|${hovered}|${badge}`;
   const cached = cache.get(key); if (cached) return cached;
   const fill = kind === 'cadangan' ? '#c5cdd6' : kind === 'belum' ? '#f4f6f8' : '#fee50f';
   const stroke = kind === 'duplikat' ? '#e8731a' : kind === 'belum' ? '#6b7a8c' : '#293d50';
@@ -33,9 +34,10 @@ export function pointStyle(point: SurveyPoint, resolution: number, selected = fa
   const anchorY = kind === 'sk' && !selected ? symbols.normalPinAnchorY : 1;
   const image = dot ? new CircleStyle({ radius: radius + (hovered ? 2 : 0), fill: new Fill({ color: fill }), stroke: new Stroke({ color: stroke, width: kind === 'duplikat' || kind === 'belum' ? 2.2 : kind === 'cadangan' ? 1.4 : 1.6 }) }) : new Icon({ src: `data:image/svg+xml,${svg}`, anchor: [0.5, anchorY], scale: (kind === 'cadangan' && !selected ? .86 : 1) * (hovered ? 1.12 : 1) });
   const danger = '<svg xmlns="http://www.w3.org/2000/svg" width="34" height="44" viewBox="0 0 34 44"><path d="M17 42Q2 25 2 17a15 15 0 1 1 30 0Q32 25 17 42Z" fill="#c12529" stroke="white" stroke-width="2.6"/><path stroke="white" stroke-linecap="round" stroke-width="3.5" d="M17 9v9"/><circle cx="17" cy="24" r="2.1" fill="white"/></svg>';
-  const marker = hasFinding ? new Icon({ src: 'data:image/svg+xml,'+encodeURIComponent(danger), anchor: [.5, 1], scale: dot ? .56 : selected ? 1.07 : .9 }) : image;
-  const styles = [new Style({ image: marker, zIndex: hasFinding && !selected ? 4 : selected ? 10 : hovered ? 5 : kind === 'duplikat' || kind === 'belum' ? 2 : 1 })];
-  if (badge && !hasFinding) {
+  const marker = hasFinding ? new Icon({ src: 'data:image/svg+xml,'+encodeURIComponent(danger), anchor: [.5, 1], scale: dot ? .56 : selected ? 1.07 : .9 }) :
+    point.repair ? new Icon({ src: 'data:image/svg+xml,' + encodeURIComponent(REPAIR_ICON), scale: selected ? .86 : dot ? .52 : .72 }) : image;
+  const styles = [new Style({ image: marker, zIndex: (hasFinding || point.repair) && !selected ? 4 : selected ? 10 : hovered ? 5 : kind === 'duplikat' || kind === 'belum' ? 2 : 1 })];
+  if (badge && !hasFinding && !point.repair) {
     // Sits on the pin head's upper right (or the dot's edge) so the yellow pin and its status ring stay readable.
     const lift = hovered ? 1.12 : 1, displacement = dot ? [radius + (hovered ? 2 : 0), radius + (hovered ? 2 : 0)] : selected ? [10, 33] : [Math.round(9 * lift), Math.round(27 * lift)];
     styles.push(new Style({ image: new Icon({ src: badgeSrc(badge), displacement }), zIndex: (selected ? 10 : hovered ? 5 : 2) + .5 }));
