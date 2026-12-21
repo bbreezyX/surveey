@@ -118,7 +118,9 @@ export function tallyStages(units: readonly ProgressUnit[], progress: SurveyProg
   }
   return { total, stages, waiting };
 }
-export const doneShare = (tally: StageTally) => tally.total ? Math.round((tally.stages[WORK_DONE] / tally.total) * 100) : 0;
+const shareFormat = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const doneShare = (tally: StageTally) =>
+  shareFormat.format(tally.total ? (tally.stages[WORK_DONE] / tally.total) * 100 : 0);
 // A crew's work list, by the report each unit needs next. A unit whose next report is still waiting for review
 // sits apart: sending that stage again does not help, the office has to look first.
 export const NEXT_REPORT = [

@@ -92,8 +92,9 @@ describe('progress summary and work list', () => {
   it('keeps Tiang apart from terpasang and ignores stale pending stages', () => {
     const tally = tallyStages(units, progress, pending);
     expect(tally).toEqual({ total: 6, stages: [1, 2, 1, 1, 1, 0], waiting: 1 });
-    expect(doneShare(tally)).toBe(17);
-    expect(doneShare(tallyStages([], progress, null))).toBe(0);
+    expect(doneShare(tally)).toBe('16,67');
+    expect(doneShare({ total: 500, stages: [61, 38, 37, 0, 298, 66], waiting: 0 })).toBe('59,60');
+    expect(doneShare(tallyStages([], progress, null))).toBe('0,00');
     expect(openPendingStages(1, [1, 2])).toEqual([2]);
     expect(openPendingStages(4, [4])).toEqual([]);
   });
@@ -182,7 +183,7 @@ it('separates held points from unstarted and partially recognized work in counts
   const pending = new Map([['B', [1]]]);
   const tally = tallyStages(points, accepted, pending);
   expect(tally.stages).toEqual([1, 0, 0, 0, 1, 2]);
-  expect(doneShare(tally)).toBe(25);
+  expect(doneShare(tally)).toBe('25,00');
   const held = points.filter(p => matchesStageFilter(p, HELD, accepted));
   expect(held.map(p => p.nomor)).toEqual(['B', 'C']);
   expect(workGroups(points, accepted, pending).held).toEqual(held);
