@@ -260,6 +260,12 @@ tbody th { width: 1%; overflow-wrap: normal; }
 .atlas-total__label > span:first-child { color: var(--ink); font-weight: 650; }
 /* Overview card: the official total and the flags that need attention, set
    apart from the filters above and the list below by a soft panel. */
+.allocation-tools { display: grid; grid-template-rows: 1fr; flex: none; }
+.allocation-tools__body { min-height: 0; overflow: hidden; }
+.allocation-tools.is-collapsed { grid-template-rows: 0fr; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .allocation-tools { transition: grid-template-rows 220ms var(--ease-out), opacity 160ms ease; }
+}
 .list-overview { margin: 6px 16px 12px; padding: 12px 14px 11px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--frost); }
 .list-overview__flags { display: grid; gap: 2px; margin: 10px 0 0; padding: 7px 0 0; border-top: 1px solid var(--hairline); list-style: none; }
 .list-overview__flag {
