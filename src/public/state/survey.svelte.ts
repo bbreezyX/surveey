@@ -35,12 +35,12 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
   let selectionOrigin = $state.raw<HTMLElement | null>(null);
   // Null until esdm.cloud answers; the map, list and popup show no build status before then.
   let physical = $state.raw<SurveyProgress | null>(null);
-  const held = $derived(dataset.points.filter(p => p.findings?.length));
+  const held = $derived(dataset.points.filter(p => p.findings?.length || p.repair));
   const progress = $derived.by(() => {
     if (!physical || !held.length) return physical;
     const adjusted = new Map(physical);
     for (const point of held) {
-      const stage = recognized(physical.get(point.nomor) ?? 0, point.findings!);
+      const stage = recognized(physical.get(point.nomor) ?? 0, point.findings ?? [], !!point.repair);
       if (stage) adjusted.set(point.nomor, stage);
       else adjusted.delete(point.nomor);
     }
@@ -151,7 +151,7 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
     get pending() { return pending; }, set pending(value: SurveyPending | null) { pending = value; },
     get today() {
       if (!today || !held.length) return today;
-      const limits = new Map(held.map(p => [p.nomor, recognized(4, p.findings!)]));
+      const limits = new Map(held.map(p => [p.nomor, recognized(4, p.findings ?? [], !!p.repair)]));
       return today.filter(entry => entry.stage <= (limits.get(entry.nomor) ?? 4));
     }, set today(value: SurveyToday | null) { today = value; },
     // The report the open point's card confirms with a tick, once the feed holds it; gone when the card closes.

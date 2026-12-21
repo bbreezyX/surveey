@@ -15,6 +15,7 @@
   // points: the state's points, not dataset.points, so the inset's dots drop a verification mark the pins dropped.
   let { point, points, dataset, finishing = null, progressFailed = false, stage = null, pending = null, reported = null }: { finishing?: boolean | null; progressFailed?: boolean; point: SurveyPoint; points: readonly SurveyPoint[]; dataset: SurveyDataset; stage?: number | null; pending?: readonly number[] | null; reported?: { stage: number; receipt: ReportReceipt } | null } = $props();
   const findings = $derived(point.findings ?? []);
+  const countedStage = $derived(stage === null ? 0 : recognized(stage, findings, !!point.repair));
   const first = $derived(Math.min(...findings));
   const names = new Intl.ListFormat('id', { type: 'conjunction' });
   const affected = $derived(names.format(BUILD_STAGES.filter((_, i) => findings.includes(i + 1))));
@@ -54,20 +55,20 @@
       {/each}
     </dl>
     {#if point.repair}
-      <div class="repair-box">{@html REPAIR_ICON}<div><b>Perlu Perbaikan</b><span>{point.repair}</span></div></div>
+      <div class="repair-box">{@html REPAIR_ICON}<div><b>Perlu Perbaikan</b><span>{point.repair} · Lampu ditahan</span></div></div>
     {/if}
     {#if findings.length}
       <section class="finding">
         <h4><span aria-hidden="true">!</span>Temuan pekerjaan</h4>
         <p>{affected} perlu diperbaiki.{#if blocked}{' '}{blocked} ikut ditahan sampai perbaikan diverifikasi.{/if}</p>
-        <div class="numbers">{#if stage !== null}Progres fisik <b>{stage}/4</b><span></span>Diakui <b>{recognized(stage, findings)}/4</b>{:else}{progressFailed ? 'Progres fisik belum tersedia.' : 'Memuat progres fisik…'}{/if}</div>
+        <div class="numbers">{#if stage !== null}Progres fisik <b>{stage}/4</b><span></span>Progres <b>{countedStage}/4</b>{:else}{progressFailed ? 'Progres fisik belum tersedia.' : 'Memuat progres fisik…'}{/if}</div>
         <ol>
           {#each BUILD_STAGES as name, i}
             {@const flagged = findings.includes(i + 1)}
             {@const counted = i + 1 < first && stage !== null && stage > i}
             <li class:flagged class:counted>
               <strong>{name}</strong>
-              {flagged ? 'Temuan' : counted ? 'Diakui' : i + 1 > first ? 'Ditahan' : stage === null ? '—' : 'Belum'}
+              {flagged ? 'Temuan' : counted ? 'Dihitung' : i + 1 > first ? 'Ditahan' : stage === null ? '—' : 'Belum'}
             </li>
           {/each}
         </ol>
@@ -76,13 +77,13 @@
     {:else if stage !== null}
       <!-- The whole block opens the point on esdm.cloud/lapangan, which lists its stages and every report
            behind them, so a reader who wonders "since when?" reaches the evidence in one tap. -->
-      <a class="feature-popup__progress" class:is-started={stage > 0} class:is-complete={installed} href={progressReportUrl(point.nomor)} target="_blank" rel="noopener" title="Buka riwayat tahap titik ini di esdm.cloud">
-        <p class="feature-popup__progress-head"><span>Progres Pembangunan</span><strong>{stageSummary(stage)}<span class="feature-popup__progress-count" aria-hidden="true">{Math.min(stage, BUILD_STAGES.length)}/{BUILD_STAGES.length}</span><span class="feature-popup__progress-go" aria-hidden="true"></span></strong></p>
+      <a class="feature-popup__progress" class:is-started={stage > 0} class:is-complete={installed && !point.repair} href={progressReportUrl(point.nomor)} target="_blank" rel="noopener" title="Buka riwayat tahap titik ini di esdm.cloud">
+        <p class="feature-popup__progress-head"><span>Progres Pembangunan</span><strong>{point.repair ? 'Perbaikan' : stageSummary(stage)}<span class="feature-popup__progress-count" aria-hidden="true">{Math.min(countedStage, BUILD_STAGES.length)}/{BUILD_STAGES.length}</span><span class="feature-popup__progress-go" aria-hidden="true"></span></strong></p>
         <!-- One bar segment per stage with its name beneath: the fill reads at a glance, the label says which step it is. -->
         <ol class="feature-popup__stages">
           {#each BUILD_STAGES as name, index (name)}
             {@const waiting = openPending.includes(index + 1)}
-            <li class:is-done={index < stage} class:is-pending={waiting} class:is-next={index === stage && !waiting} class:is-partial={index === stage && lampAwaitsNight(stage) && !waiting}>{name}<span class="visually-hidden">{index < stage ? ' selesai' : waiting ? ' menunggu diperiksa' : index === stage && lampAwaitsNight(stage) ? ' terpasang, menunggu foto malam' : ' belum'}</span></li>
+            <li class:is-done={index < countedStage} class:is-pending={waiting} class:is-next={index === stage && !waiting} class:is-partial={index === stage && lampAwaitsNight(stage) && !waiting}>{name}<span class="visually-hidden">{index < countedStage ? ' selesai' : point.repair && index === 3 ? ' ditahan' : waiting ? ' menunggu diperiksa' : index === stage && lampAwaitsNight(stage) ? ' terpasang, menunggu foto malam' : ' belum'}</span></li>
           {/each}
         </ol>
         {#if openPending.length}<p class="feature-popup__pending">{@html PENDING_CLOCK_SVG}<span>{pendingSummary(openPending)}</span></p>{/if}

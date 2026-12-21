@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { progressShare } from '../../src/shared/survey/progress';
   import { REPAIR_ICON } from '../../src/shared/survey/repair';
   import type { Repairs } from './findings';
   import { recap, type Unit, type Findings } from './findings';
@@ -7,7 +8,7 @@
   let { repairs, repairMode, repairKind, resolving, selected, units, progress, findings, ready, area }: {
     repairs: Repairs; repairMode: boolean; repairKind: string; resolving: boolean; selected: { id: string }[]; units: Unit[]; progress: SurveyProgress; findings: Findings; ready: boolean; area: string
   } = $props();
-  let summary = $derived(recap(units, progress, findings));
+  let summary = $derived(recap(units, progress, findings, repairs));
   let installed = $derived(summary.rows[3]);
   const pending = $derived(new Set(selected.map(item => item.id)));
   const repairCount = $derived(units.filter(unit => pending.has(unit.id) ? !resolving : !!repairs[unit.id]).length);
@@ -18,7 +19,8 @@
   <h3>Rekap progres</h3>
   <p>{area} · {summary.total} titik resmi</p>
   {#if ready}
-    <div class="metric">Progres <strong>{share(installed.accepted, summary.total)}</strong></div>
+    <div class="metric">Progres Tahapan Pekerjaan <strong>{progressShare(summary.counted, summary.total)}%</strong></div>
+    <div class="completed">Titik Selesai <b>{installed.accepted}/{summary.total} · {share(installed.accepted, summary.total)}</b></div>
     <div class="track" aria-hidden="true">
       <span style:width={100 * installed.accepted / (summary.total || 1) + '%'}></span>
       <span style:width={100 * installed.held / (summary.total || 1) + '%'}></span>
@@ -37,10 +39,10 @@
       <small>{selected.length ? 'Setelah disimpan' : 'Aktif'}{repairKind ? ' · ' + repairKind : ''}</small></div>
       <strong>{repairCount}</strong>
     </div>
-    <p>Penandaan ini tidak mengubah progres. Hanya jenis kerusakan yang tampil di peta publik.</p>
+    <p>Perbaikan aktif menahan tahap Lampu saja. Setelah selesai, progres mengikuti data fisik dan temuan aktif.</p>
   {:else}
   <p class="note"><b>{summary.flagged} titik dengan temuan aktif.</b> Setiap titik dihitung sekali meski ada beberapa tahap bermasalah.</p>
-  <p>Rekap mengikuti pilihan kabupaten dan temuan yang sudah disimpan. Temuan aktif mengurangi progres di peta publik.</p>
+  <p>Rekap mengikuti pilihan kabupaten dan temuan yang sudah disimpan. Perbaikan aktif hanya menahan tahap Lampu.</p>
   {/if}
 </section>
 <style>
@@ -51,7 +53,9 @@
   .recap { padding: 18px; font-size: 14px; line-height: 1.5; color: var(--ink); }
   h3, p { margin: 0 0 5px; }
   p { font-size: 13px; color: #526273; }
-  .metric { margin-top: 22px; font-weight: 600; }
+  .metric { display:grid; margin-top:18px; font-weight:700; }
+  .completed { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; margin-top:10px; }
+  .completed b { color:#157342; }
   strong { font-size: 32px; letter-spacing: -1px; color: var(--blue); margin-left: 4px; }
   .track { display:flex; height: 9px; border-radius: 9px; overflow: hidden; background: #e7ecf1; margin: 6px 0 9px; }
   .track span { background: var(--blue); }

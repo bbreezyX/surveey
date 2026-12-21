@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { SurveyState } from '../state/survey.svelte';
   import { regionKey } from '../data/regions';
-  import { HELD, BUILD_STAGES, STAGE_COUNT_LABEL, matchesStageFilter, tallyStages, TODAY_ARROW, WORK_DONE, workBadgeSvg, workGroups, workStep, type SurveyProgress } from '../../shared/survey/progress';
+  import { HELD, REPAIR, BUILD_STAGES, STAGE_COUNT_LABEL, matchesStageFilter, tallyStages, TODAY_ARROW, WORK_DONE, workBadgeSvg, workGroups, workStep, type SurveyProgress } from '../../shared/survey/progress';
   import Shape from './Shape.svelte';
   // The atlas grid (RegionGrid) counted by build stage: same cells and silhouettes, the dots coloured
   // white / blue / green for not started / under way / terpasang (mockups/survey/j-sel-progres.html, C).
@@ -34,7 +34,7 @@
     {@const done = tally.total > 0 && tally.stages[WORK_DONE] === tally.total}
     {@const moved = todayIn?.get(name) ?? 0}
     {@const filteredLabel = filter === null ? '' : `${filteredPoints.length} dari ${tally.total} ${STAGE_COUNT_LABEL[filter].toLowerCase()}`}
-    <button class="atlas-cell progress-cell" class:is-done={done} type="button" data-region={name} aria-label={filter !== null ? [name, done && filter === WORK_DONE ? `semua ${tally.total} titik terpasang` : filteredLabel, moved ? `${moved} progres hari ini` : '', 'buka daftar kerja'].filter(Boolean).join(', ') : [name, done ? `semua ${tally.total} titik terpasang` : `${tally.stages[WORK_DONE]} dari ${tally.total} terpasang`, groups.held.length ? `${groups.held.length} ditahan` : '', ...next.map(step => `${groups.due[step].length} perlu ${BUILD_STAGES[step].toLowerCase()}`), groups.waiting.length ? `${groups.waiting.length} menunggu diperiksa` : '', moved ? `${moved} progres hari ini` : '', 'buka daftar kerja'].filter(Boolean).join(', ')} onclick={() => onopen(name)}>
+    <button class="atlas-cell progress-cell" class:is-done={done} type="button" data-region={name} aria-label={filter !== null ? [name, done && filter === WORK_DONE ? `semua ${tally.total} titik terpasang` : filteredLabel, moved ? `${moved} progres hari ini` : '', 'buka daftar kerja'].filter(Boolean).join(', ') : [name, done ? `semua ${tally.total} titik terpasang` : `${tally.stages[WORK_DONE]} dari ${tally.total} terpasang`, groups.repairs.length ? `${groups.repairs.length} perlu perbaikan` : '', groups.held.length ? `${groups.held.length} ditahan` : '', ...next.map(step => `${groups.due[step].length} perlu ${BUILD_STAGES[step].toLowerCase()}`), groups.waiting.length ? `${groups.waiting.length} menunggu diperiksa` : '', moved ? `${moved} progres hari ini` : '', 'buka daftar kerja'].filter(Boolean).join(', ')} onclick={() => onopen(name)}>
       {#if done || moved}<span class="progress-cell__corner" aria-hidden="true">{#if moved}<span class="today-chip">{@html TODAY_ARROW}{moved} hari ini</span>{/if}{#if done}<span class="progress-cell__check">{@html workBadgeSvg(WORK_DONE)}</span>{/if}</span>{/if}
       <span class="atlas-cell__shape"><Shape region={state.dataset.boundaries.find(region => regionKey(String(region.properties.KABUPATEN_)) === regionKey(name))} points={filteredPoints} kindOf={dotKind}/></span>
       <span class="atlas-cell__name">{name.replace(/^Kab\.\s+/i, '')}</span>
@@ -45,6 +45,7 @@
       {:else}<ul class="progress-next" aria-hidden="true">
         <li class="is-done" class:is-zero={!tally.stages[WORK_DONE]}><span class="progress-next__badge">{@html workBadgeSvg(WORK_DONE)}</span><span>Terpasang</span><b>{tally.stages[WORK_DONE]}<small>/{tally.total}</small></b></li>
         {#each next as step (step)}<li><span class="progress-next__badge">{@html workBadgeSvg(step)}</span><span>Perlu {BUILD_STAGES[step].toLowerCase()}</span><b>{groups.due[step].length}</b></li>{/each}
+        {#if groups.repairs.length}<li><span class="progress-next__badge">{@html workBadgeSvg(REPAIR)}</span><span>Perlu Perbaikan</span><b>{groups.repairs.length}</b></li>{/if}
         {#if groups.held.length}<li><span class="progress-next__badge">{@html workBadgeSvg(HELD)}</span><span>Ditahan</span><b>{groups.held.length}</b></li>{/if}
         {#if groups.waiting.length}<li class="is-wait"><span class="progress-next__badge"><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.6" fill="#fff" stroke="currentColor" stroke-width="1.4"/><path d="M7 4.2V7l1.9 1.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Menunggu diperiksa</span><b>{groups.waiting.length}</b></li>{/if}
       </ul>{/if}

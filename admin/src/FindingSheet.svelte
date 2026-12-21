@@ -33,7 +33,7 @@
 </script>
 
 <div class="edit-head">
-  <div class="edit-title"><h2>{#if repairMode}<span class="repair-title">{@html REPAIR_ICON} Perlu Perbaikan</span>{:else}Temuan pekerjaan{/if}</h2><p class="edit-id">{repairMode ? 'Progres pemasangan tetap dihitung' : `Khusus Admin Survey · Maksimal ${FINDING_LIMIT} titik sekali simpan`}</p></div>
+  <div class="edit-title"><h2>{#if repairMode}<span class="repair-title">{@html REPAIR_ICON} Perlu Perbaikan</span>{:else}Temuan pekerjaan{/if}</h2><p class="edit-id">{repairMode ? 'Hanya tahap Lampu yang ditahan' : `Khusus Admin Survey · Maksimal ${FINDING_LIMIT} titik sekali simpan`}</p></div>
   <button type="button" class="btn-ghost" disabled={busy} onclick={onClose}>Tutup</button>
 </div>
 {#if error}<p class="notice-error edit-notice" role="alert">{error}</p>{/if}
@@ -80,12 +80,12 @@
     {#if limitHit}<p role="alert">Batas {FINDING_LIMIT} titik tercapai. Periksa pilihan sebelum menyimpan.</p>{/if}
     {#each items as item (item.id)}
       {@const physical = progress.get(item.nomor) ?? 0}
-      {@const accepted = recognized(physical, resolve ? findings[item.id]?.stages ?? [] : stages)}
+      {@const accepted = recognized(physical, repairMode || resolve ? findings[item.id]?.stages ?? [] : stages, repairMode ? !resolve : !!repairs[item.id])}
       <div class="chosen">
         <div><b>{item.nomor}</b>
           {#if repairMode}
             {#if resolve}<p>{repairs[item.id]?.kind}{repairs[item.id]?.note ? ' · ' + repairs[item.id].note : ''}</p>{/if}
-            <small>{resolve ? 'Progres tidak berubah' : 'Terpasang · Progres tetap 4/4'}</small>
+            {#if ready}<small>Fisik {physical}/4 · Progres setelah disimpan {accepted}/4</small>{/if}
           {:else if resolve}<p>{findings[item.id]?.reason}</p>{/if}
           {#if ready && !repairMode}<small>Fisik {physical}/4 · {resolve ? 'Diakui sekarang' : 'Diakui setelah ditandai'} {accepted}/4</small>{/if}
         </div>
@@ -108,7 +108,7 @@
     {/each}
   </div>
   <div class="edit-foot">
-    <p>{repairMode ? 'Progres tetap dihitung.' : resolve ? 'Verifikasi tercatat di Audit.' : 'Progres fisik tetap tersimpan.'}</p>
+    <p>{repairMode ? 'Perbaikan menahan tahap Lampu.' : resolve ? 'Verifikasi tercatat di Audit.' : 'Progres fisik tetap tersimpan.'}</p>
     <div class="edit-foot__actions"><button type="submit" class="btn-primary" class:repair-submit={repairMode} disabled={busy || !items.length || (noteRequired && !reason.trim()) || (!resolve && (repairMode ? !repairKind : !stages.length))}>
       {busy ? 'Mohon tunggu…' : repairMode ? (resolve ? 'Selesaikan perbaikan' : 'Tandai Perlu Perbaikan') : resolve ? 'Verifikasi perbaikan' : 'Tandai temuan'} ({items.length})
     </button></div>

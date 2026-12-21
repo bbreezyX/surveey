@@ -5,8 +5,8 @@ import { PROGRESS_REPORT_ORIGIN } from './report';
 export const BUILD_STAGES = ['Galian', 'Cor', 'Tiang', 'Lampu'] as const;
 export const PROGRESS_URL = `${PROGRESS_REPORT_ORIGIN}/api/public/survey-progress`;
 export type SurveyProgress = ReadonlyMap<string, number>;
-export function recognized(stage: number, stages: readonly number[]) {
-  return Math.min(stage, ...stages.map(s => s - 1));
+export function recognized(stage: number, stages: readonly number[], repair = false) {
+  return Math.min(stage, repair ? 3 : stage, ...stages.map(s => s - 1));
 }
 
 export function parseProgress(value: unknown): SurveyProgress {
@@ -92,7 +92,7 @@ export const workStep = (stage: number) => Math.max(0, Math.min(stage, WORK_DONE
 // Its counts sit beside the badges, so they read as a sentence would: "81 galian selesai".
 // Held is a separate reporting bucket, never a physical construction step.
 export const HELD = 5;
-// Maintenance overlaps a construction stage, so it is a filter only.
+// A repair keeps progress through Tiang but is separate from new work awaiting a lamp.
 export const REPAIR = 6;
 export const STAGE_COUNT_LABEL = ['Belum dimulai', 'Galian selesai', 'Cor selesai', 'Tiang selesai', 'Terpasang', 'Ditahan', 'Perlu Perbaikan'] as const;
 // Only the progress view needs a mark for "nothing accepted yet": a hollow grey ring, so it reads as empty
@@ -110,20 +110,25 @@ export function openPendingStages(stage: number, pending: readonly number[] | un
 interface ProgressUnit { repair?: string; nomor: string; cadangan: boolean; findings?: readonly number[] }
 // Units per step (stages[0]: none yet, stages[WORK_DONE]: terpasang) plus those with an open report waiting for
 // review. Official units only: Cadangan sits outside the allocation and every other count leaves it out.
-export interface StageTally { total: number; stages: number[]; waiting: number }
+export interface StageTally { counted: number; total: number; stages: number[]; waiting: number }
 export function tallyStages(units: readonly ProgressUnit[], progress: SurveyProgress, pending: SurveyPending | null): StageTally {
-  const stages = Array<number>(HELD + 1).fill(0); let total = 0, waiting = 0;
+  const stages = Array<number>(REPAIR + 1).fill(0); let counted = 0, total = 0, waiting = 0;
   for (const unit of units) {
     if (unit.cadangan) continue;
     const step = workStep(progress.get(unit.nomor) ?? 0);
-    total++; stages[unit.findings?.length ? HELD : step]++;
+    // A held marker can still contribute earlier stages. Never infer this sum from marker colours.
+    counted += recognized(step, unit.findings ?? [], !!unit.repair);
+    total++; stages[unit.findings?.length ? HELD : unit.repair ? REPAIR : step]++;
     if (openPendingStages(step, pending?.get(unit.nomor)).length) waiting++;
   }
-  return { total, stages, waiting };
+  return { counted, total, stages, waiting };
 }
 const shareFormat = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const doneShare = (tally: StageTally) =>
-  shareFormat.format(tally.total ? (tally.stages[WORK_DONE] / tally.total) * 100 : 0);
+export const progressShare = (counted: number, total: number) =>
+  shareFormat.format(total ? (counted * 100) / (total * BUILD_STAGES.length) : 0);
+export const stageShare = (tally: StageTally) => progressShare(tally.counted, tally.total);
+export const doneShare = (tally: Pick<StageTally, 'total' | 'stages'>) =>
+  shareFormat.format(tally.total ? (tally.stages[WORK_DONE] * 100) / tally.total : 0);
 // A crew's work list, by the report each unit needs next. A unit whose next report is still waiting for review
 // sits apart: sending that stage again does not help, the office has to look first.
 export const NEXT_REPORT = [
@@ -133,23 +138,23 @@ export const NEXT_REPORT = [
   { title: 'Lapor Lampu', note: 'Tiang berdiri, menunggu foto malam' },
 ] as const;
 export function workGroups<T extends ProgressUnit>(units: readonly T[], progress: SurveyProgress, pending: SurveyPending | null) {
-  const due: T[][] = [[], [], [], []], waiting: T[] = [], done: T[] = [], held: T[] = [];
+  const due: T[][] = [[], [], [], []], waiting: T[] = [], done: T[] = [], held: T[] = [], repairs: T[] = [];
   for (const unit of units) {
     if (unit.cadangan) continue;
     const step = workStep(progress.get(unit.nomor) ?? 0);
     if (unit.findings?.length) held.push(unit);
+    else if (unit.repair) repairs.push(unit);
     else if (step === WORK_DONE) done.push(unit);
     else if (openPendingStages(step, pending?.get(unit.nomor)).length) waiting.push(unit);
     else due[step].push(unit);
   }
-  return { due, waiting, done, held };
+  return { due, waiting, done, held, repairs };
 }
 // Stage filter values match tallyStages indices (including HELD), so clicking a legend entry filters the map
 // and lists to the exact count shown on that entry.
 export type StageFilter = 0 | 1 | 2 | 3 | 4 | typeof HELD | typeof REPAIR;
 export function matchesStageFilter(unit: ProgressUnit, filter: StageFilter, progress: SurveyProgress): boolean {
-  if (filter === REPAIR) return !unit.cadangan && !!unit.repair;
-  return !unit.cadangan && (unit.findings?.length ? HELD : workStep(progress.get(unit.nomor) ?? 0)) === filter;
+  return !unit.cadangan && (unit.findings?.length ? HELD : unit.repair ? REPAIR : workStep(progress.get(unit.nomor) ?? 0)) === filter;
 }
 // Official units with open reports waiting for review, counted per kabupaten in the caller's region order.
 export interface WaitingRegion { kabupaten: string; count: number }

@@ -243,3 +243,13 @@ it('recounts held stages and restores progress automatically when the finding cl
   expect(nominal.map(n => state.progress?.get(n))).toEqual([4, 4, 4]);
   expect(state.today?.length).toBe(3);
 });
+
+it('caps repair progress at Tiang without changing physical reports', () => {
+  const state = createSurveyState(moved('002', 103.6, -1.5, {repair:'Lampu mati'}));
+  const nomor = state.points[1].nomor;
+  state.progress = new Map([[nomor, 4]]);
+  state.today = [{nomor, stage:4, at:1}, {nomor, stage:3, at:1}];
+  expect(state.physical?.get(nomor)).toBe(4);
+  expect(state.progress?.get(nomor)).toBe(3);
+  expect(state.today?.map(entry => entry.stage)).toEqual([3]);
+});

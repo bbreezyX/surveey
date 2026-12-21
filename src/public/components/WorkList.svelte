@@ -14,7 +14,6 @@
   let { state, progress, openWaiting = false }: { state: SurveyState; progress: SurveyProgress; openWaiting?: boolean } = $props();
   const points = $derived(state.points.filter(point => point.kabupaten === state.activeRegion));
   const tally = $derived(tallyStages(points, progress, state.pending));
-  const repairs = $derived(points.filter(point => point.repair));
   const groups = $derived(workGroups(points, progress, state.pending));
   const heldRows = $derived(groups.held.filter(point => state.stageFilter === null || matchesStageFilter(point, state.stageFilter, progress)));
   const waitingRows = $derived(state.stageFilter === null ? groups.waiting : groups.waiting.filter(unit => matchesStageFilter(unit, state.stageFilter!, progress)));
@@ -75,7 +74,7 @@
             <span class="work-row__coord" class:is-none={point.belum}>{point.belum ? 'Belum ada koordinat' : point.koordinat}</span>
           </span>
         </button>
-        {#if done}<span class="work-row__done">{point.repair ? (point.findings?.length ? 'Ditahan' : 'Terpasang') : 'Selesai'}</span>
+        {#if done}<span class="work-row__done">{point.repair ? 'Lampu ditahan' : 'Selesai'}</span>
         {:else if !point.findings?.length}<a class="work-row__lapor" href={progressReportUrl(point.nomor)} title="Lapor progres galian, cor, tiang, atau lampu untuk titik ini" aria-label={`Lapor progres titik ${point.display.code}`}><Icon name="camera" size={16}/><span>Lapor</span></a>{/if}
       </div>
     {/each}
@@ -83,7 +82,7 @@
 {/snippet}
 <div class="work-sum">
   <StageBar {tally}/>
-  <StageLegend {tally} repairCount={repairs.length} tight active={state.stageFilter} onselect={toggleStage}/>
+  <StageLegend {tally} tight active={state.stageFilter} onselect={toggleStage}/>
 </div>
 {#if mine}
   <button class="work-mine" class:is-waiting={mine.receipt === 'pending'} type="button" aria-label={`Laporan ${BUILD_STAGES[mine.stage - 1]} titik ${mine.point.display.code}, ${mine.point.display.desa || mine.point.display.primary}. Dikirim dari HP ini, ${mine.receipt === 'accepted' ? 'sudah diterima' : 'menunggu diperiksa'}. Lihat di peta`} onclick={event => openMine(mine.point.nomor, event.currentTarget)}>
@@ -92,9 +91,16 @@
     <span><strong>Laporan {BUILD_STAGES[mine.stage - 1]} titik {mine.point.display.code} · {mine.point.display.desa || mine.point.display.primary}</strong>Dikirim dari HP ini · {mine.receipt === 'accepted' ? 'Sudah diterima' : 'Menunggu diperiksa'}</span>
   </button>
 {/if}
-{#if state.stageFilter === REPAIR}
-  {@render rows(repairs, true)}
-{:else}
+{#if groups.repairs.length && (state.stageFilter === null || state.stageFilter === REPAIR)}
+  <details class="work-group" open={state.stageFilter === REPAIR}>
+    <summary onclick={revealSummary}>
+      <span class="work-group__badge" aria-hidden="true">{@html workBadgeSvg(REPAIR)}</span>
+      <span><span class="work-group__title">Perlu Perbaikan</span><span class="work-group__note">Tahap Lampu ditahan</span></span>
+      <span class="work-group__count">{groups.repairs.length}</span>
+    </summary>
+    {@render rows(groups.repairs, true)}
+  </details>
+{/if}
 {#if heldRows.length}
   <details class="work-group" open={state.stageFilter !== null}>
     <summary onclick={revealSummary}>
@@ -124,5 +130,4 @@
     <summary onclick={revealSummary}><span class="work-group__badge" aria-hidden="true">{@html workBadgeSvg(WORK_DONE)}</span><span><span class="work-group__title">Terpasang</span><span class="work-group__note">Pemasangan lengkap</span></span><span class="work-group__count">{groups.done.length}</span></summary>
     {#if groups.done.length}{@render rows(groups.done, true)}{:else}<p class="work-group__empty">Belum ada titik terpasang.</p>{/if}
   </details>
-{/if}
 {/if}

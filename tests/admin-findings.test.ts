@@ -55,5 +55,9 @@ test('only completed, unheld points can open a repair and existing repairs can c
   const findings = { D: { id: 2, stages: [1], reason: 'Uji' } };
   expect(matchingRepairs(rows, repairs, findings, false, stages)).toEqual([rows[0]]);
   expect(matchingRepairs(rows, repairs, findings, true, new Map())).toEqual([rows[2]]);
-  expect(recap(rows.map(row => ({ id: row.id, nomor: row.id })), stages, findings).rows[3].accepted).toBe(2);
+  const units = rows.map(row => ({ id: row.id, nomor: row.id }));
+  const result = recap(units, stages, findings, repairs);
+  expect(result.rows.map(r => r.accepted)).toEqual([3, 3, 3, 1]);
+  expect(recap(units, stages, findings).rows[3].accepted).toBe(2);
+  expect(recognized(4, [2], true)).toBe(1);
 });

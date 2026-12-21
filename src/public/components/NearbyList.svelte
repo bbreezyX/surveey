@@ -63,13 +63,13 @@
                   {#if point.findings?.length}<span class="finding-tag">Temuan</span>{/if}
                   {#if waiting.length}<span class="atlas-pt__stage is-pending" title={pendingSummary(waiting)}>{@html PENDING_CLOCK_SVG}{pendingLabel(waiting)}</span>
                   {:else if done}<span class="nearby__done">Terpasang</span>
-                  {:else if stage > 0}<span class="nearby__stage">{stageSummary(stage)}</span>{/if}
+                  {:else if point.repair}<span class="nearby__stage">Lampu ditahan</span>{:else if stage > 0}<span class="nearby__stage">{stageSummary(stage)}</span>{/if}
                   <span class="nearby__area">{point.display.desa || point.kabupaten}</span>
                 </span>
               </span>
               <span class="nearby__dist">{formatDistance(meters)}{#if here}<small>di sini</small>{/if}</span>
             </button>
-            {#if !done && !point.findings?.length}<a class="nearby__lapor" href={progressReportUrl(point.nomor)} title="Lapor progres galian, cor, tiang, atau lampu untuk titik ini" aria-label={`Lapor progres titik ${point.display.code}`}><Icon name="camera" size={14}/><span>Lapor</span></a>{/if}
+            {#if !done && !point.repair && !point.findings?.length}<a class="nearby__lapor" href={progressReportUrl(point.nomor)} title="Lapor progres galian, cor, tiang, atau lampu untuk titik ini" aria-label={`Lapor progres titik ${point.display.code}`}><Icon name="camera" size={14}/><span>Lapor</span></a>{/if}
           </div>
         {/each}
       </div>

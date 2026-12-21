@@ -9,14 +9,13 @@
   // native disclosure lists each kabupaten so the reader picks the one they need instead of landing on an
   // arbitrary first region.
   let { state, progress, onopen, todaySteps = null }: { state: SurveyState; progress: SurveyProgress; onopen: (name: string, waiting?: boolean) => void; todaySteps?: readonly number[] | null } = $props();
-  const repairs = $derived(state.points.filter(p => p.repair));
   const tally = $derived(tallyStages(state.points, progress, state.pending));
   const waitingRegions = $derived(waitingByRegion(state.points, progress, state.pending, state.regionNames));
   const matchingRegions = $derived(state.stageFilter === null ? state.regionNames.length : state.regionNames.filter(name => state.points.some(point => point.kabupaten === name && matchesStageFilter(point, state.stageFilter!, progress))).length);
   function toggleStage(stage: StageFilter) { state.setStageFilter(state.stageFilter === stage ? null : stage); }
 </script>
 <div class="progress-sum">
-  <StageLegend {tally} repairCount={repairs.length} today={todaySteps} active={state.stageFilter} onselect={toggleStage}/>
+  <StageLegend {tally} today={todaySteps} active={state.stageFilter} onselect={toggleStage}/>
   {#if state.stageFilter === null}
     {#if waitingRegions.length === 1}
       {@const only = waitingRegions[0]}

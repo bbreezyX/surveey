@@ -4,7 +4,7 @@ import { parseCoordinateQuery, formatCoordPair } from '../src/shared/survey/coor
 import { legacyPhotoUrl } from '../src/shared/survey/media';
 import { latestDocumentationDate } from '../src/shared/survey/dates';
 import { finishingReportUrl, linkedNomor, linkedReport, progressReportUrl } from '../src/shared/survey/report';
-import { REPAIR, HELD, parsePending, parseProgress, parseToday, todayTally, reportReceipt, pendingLabel, pendingSummary, stageBadgeSvg, stageDone, stageSummary, tallyStages, doneShare, workGroups, workBadgeSvg, openPendingStages, waitingByRegion, matchesStageFilter, NEXT_REPORT, NOT_STARTED_BADGE, WORK_DONE } from '../src/shared/survey/progress';
+import { REPAIR, HELD, parsePending, parseProgress, parseToday, todayTally, reportReceipt, pendingLabel, pendingSummary, stageBadgeSvg, stageDone, stageSummary, tallyStages, stageShare, doneShare, workGroups, workBadgeSvg, openPendingStages, waitingByRegion, matchesStageFilter, NEXT_REPORT, NOT_STARTED_BADGE, WORK_DONE } from '../src/shared/survey/progress';
 describe('survey evidence and counting', () => {
   it('ignores malformed and impossible optional dates without normalizing them', () => {
     expect(latestDocumentationDate(['32/13/2026', '31/02/9999', '29/02/2025', ''])).toBeNull();
@@ -91,9 +91,9 @@ describe('progress summary and work list', () => {
   const pending = new Map([['A-004', [4]], ['A-005', [1, 2]], ['A-006', [1]]]);
   it('keeps Tiang apart from terpasang and ignores stale pending stages', () => {
     const tally = tallyStages(units, progress, pending);
-    expect(tally).toEqual({ total: 6, stages: [1, 2, 1, 1, 1, 0], waiting: 1 });
+    expect(tally).toEqual({ counted: 11, total: 6, stages: [1, 2, 1, 1, 1, 0, 0], waiting: 1 });
     expect(doneShare(tally)).toBe('16,67');
-    expect(doneShare({ total: 500, stages: [61, 38, 37, 0, 298, 66], waiting: 0 })).toBe('59,60');
+    expect(doneShare({ total: 500, stages: [61, 38, 37, 0, 298, 66] })).toBe('59,60');
     expect(doneShare(tallyStages([], progress, null))).toBe('0,00');
     expect(openPendingStages(1, [1, 2])).toEqual([2]);
     expect(openPendingStages(4, [4])).toEqual([]);
@@ -182,8 +182,9 @@ it('separates held points from unstarted and partially recognized work in counts
   const accepted = new Map([['C', 1], ['D', 4]]);
   const pending = new Map([['B', [1]]]);
   const tally = tallyStages(points, accepted, pending);
-  expect(tally.stages).toEqual([1, 0, 0, 0, 1, 2]);
+  expect(tally.stages).toEqual([1, 0, 0, 0, 1, 2, 0]);
   expect(doneShare(tally)).toBe('25,00');
+  expect(stageShare(tally)).toBe('31,25');
   const held = points.filter(p => matchesStageFilter(p, HELD, accepted));
   expect(held.map(p => p.nomor)).toEqual(['B', 'C']);
   expect(workGroups(points, accepted, pending).held).toEqual(held);
@@ -191,12 +192,31 @@ it('separates held points from unstarted and partially recognized work in counts
   expect(matchesStageFilter(points[2], 1, accepted)).toBe(false);
 });
 
-it('filters repairs without subtracting them from the completed stage or counting them twice', () => {
+it('repairs are separate from installed points and never counted twice', () => {
   const units = [{ nomor: 'A', cadangan: false, repair: 'Lampu mati' }, { nomor: 'B', cadangan: false }];
   const progress = new Map([['A', 4], ['B', 4]]);
   expect(units.filter(p => matchesStageFilter(p, REPAIR, progress))).toEqual([units[0]]);
-  expect(units.filter(p => matchesStageFilter(p, 4, progress))).toHaveLength(2);
+  expect(units.filter(p => matchesStageFilter(p, 4, progress))).toHaveLength(1);
   const tally = tallyStages(units, progress, null);
   expect(tally.stages.reduce((sum, n) => sum + n, 0)).toBe(2);
-  expect(doneShare(tally)).toBe('100,00');
+  expect(doneShare(tally)).toBe('50,00');
+  expect(stageShare(tally)).toBe('87,50');
+  expect(workGroups(units, progress, null).repairs).toEqual([units[0]]);
+  expect(tally.stages[REPAIR]).toBe(1);
+});
+
+it('counts earlier stages on held points separately from 277 finished points', () => {
+  const groups = [
+    { size: 61, stage: 0 }, { size: 38, stage: 1 }, { size: 7, stage: 2 }, { size: 277, stage: 4 },
+    { size: 30, stage: 2, findings: [1, 2] }, { size: 30, stage: 2, findings: [2] },
+    { size: 30, stage: 4, findings: [1, 2, 3, 4] }, { size: 16, stage: 4, findings: [3, 4] },
+    { size: 6, stage: 1, findings: [1, 2] }, { size: 5, stage: 4, repair: 'Lampu mati' },
+  ];
+  const rows = groups.flatMap((g, index) => Array.from({length:g.size}, (_, i) => ({
+    ...g, nomor: index + '-' + i, cadangan: false,
+  })));
+  const tally = tallyStages(rows, new Map(rows.map(row => [row.nomor, row.stage])), null);
+  expect(tally.counted).toBe(1237);
+  expect(stageShare(tally)).toBe('61,85');
+  expect(doneShare(tally)).toBe('55,40');
 });

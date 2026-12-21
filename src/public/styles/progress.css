@@ -95,11 +95,7 @@
     color: var(--green);
 }
 
-/* The province total (mockups/survey/k-total-progres.html, B): "Titik Terpasang" with the "hari ini" chip
-   at its right end, then the count over its whole and the share, equally large at the row's two ends, then
-   the stage bar under them. One full-width track: .atlas-summary's space-between would shrink an auto
-   track to its content and stop the bar halfway. Both figures keep proportional digits; tabular-nums only
-   aligns columns, and spreads "182" loose at this size. */
+/* The primary metric measures individual stages. The bar groups whole points by status. */
 .atlas-summary--progress {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -117,33 +113,34 @@
     font-weight: 650;
 }
 
-.atlas-total--progress {
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.progress-total__count {
+.progress-metrics {
     display: flex;
-    align-items: baseline;
-    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    flex-wrap: wrap;
 }
 
-/* Kept below the Sebaran total's 34px: two figures side by side already read as the headline. */
-.atlas-summary .atlas-total--progress .atlas-total__num,
 .atlas-summary .progress-total__pct {
-    font-size: 28px;
+    font-size: 29px;
     font-weight: 800;
-    font-variant-numeric: normal;
     line-height: 1;
     letter-spacing: -0.02em;
+    color: var(--ink);
 }
 
-.progress-total__of {
-    margin-left: 2px;
+.progress-finished {
+    display: grid;
+    text-align: right;
+    font-size: 12px;
+    line-height: 1.35;
     color: var(--muted);
-    font-size: 15px;
-    font-weight: 700;
+}
+
+.progress-finished strong {
+    color: var(--green);
+    font-size: 14px;
+    font-weight: 750;
 }
 
 .progress-total__pct small {
@@ -197,6 +194,7 @@
 .stage-bar__s2 { background: var(--blue); }
 .stage-bar__s1 { background: #7fb4e0; }
 .stage-bar__s0 { background: var(--divider); }
+.stage-bar__s6 { background: #ce5705; }
 .stage-bar__s5 { background: #c12529; }
 
 .stage-legend {

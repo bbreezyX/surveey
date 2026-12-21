@@ -20,7 +20,7 @@
   import YearRail from './YearRail.svelte';
   import { thumbnail } from '../map/shapes';
   import type { RegionFeature } from '../../shared/survey/types';
-  import { doneShare, STAGE_COUNT_LABEL, tallyStages, todayTally, WORK_DONE } from '../../shared/survey/progress';
+  import { doneShare, stageShare, STAGE_COUNT_LABEL, tallyStages, todayTally, WORK_DONE } from '../../shared/survey/progress';
   import type { ListMode } from '../state/work-memory';
   import type { Locator as GpsLocator } from '../state/locate.svelte';
   let { state, onfit, onrefresh, refreshing = false, locator }: { state: SurveyState; onfit: () => void; onrefresh: () => void; refreshing?: boolean; locator: GpsLocator } = $props();
@@ -71,8 +71,8 @@
       ? state.stageFilter !== null && state.progress
         ? `${state.count} titik ${STAGE_COUNT_LABEL[state.stageFilter].toLowerCase()}`
         : state.activeRegion
-          ? regionTally ? `${regionTally.stages[WORK_DONE]} dari ${regionTally.total} titik terpasang` : ''
-          : provinceTally ? `${provinceTally.stages[WORK_DONE]} dari ${provinceTally.total} titik terpasang, ${doneShare(provinceTally)}%` : state.progressFailed ? '' : 'Memuat progres dari esdm.cloud…'
+          ? regionTally ? `Progres tahapan pekerjaan ${stageShare(regionTally)}%, ${regionTally.stages[WORK_DONE]} dari ${regionTally.total} titik selesai (${doneShare(regionTally)}%)` : ''
+          : provinceTally ? `Progres tahapan pekerjaan ${stageShare(provinceTally)}%, ${provinceTally.stages[WORK_DONE]} dari ${provinceTally.total} titik selesai (${doneShare(provinceTally)}%)` : state.progressFailed ? '' : 'Memuat progres dari esdm.cloud…'
       : state.activeRegion
         ? state.query || state.statusFilter ? summary : ''
         : state.query ? `${state.count} titik cocok di ${new Set(state.visiblePoints.map(point => point.kabupaten)).size} kabupaten` : `${state.count} titik PUTS di ${state.regionNames.length} kabupaten/kota`,
@@ -201,7 +201,8 @@
   <div class="panel-top" id="panel-top">
     {#if state.activeRegion}
       <div class="atlas-detail"><div class="atlas-detail__bar"><button class="atlas-back" type="button" aria-label="Kembali ke semua wilayah" onclick={() => openRegion(null)}><Icon name="back" size={16}/><span class="atlas-back__label">Semua Wilayah</span></button><button class="panel-collapse" type="button" aria-label="Sembunyikan daftar" onclick={collapse}><Icon name="collapse"/></button></div>
-        <div class="atlas-detail__main"><div><h1>{state.activeRegion}</h1>{#if progressView && regionTally}<p><b>{regionTally.stages[WORK_DONE]}</b> dari <b>{regionTally.total}</b> titik terpasang</p>{:else}<p><b>{countOfficialPoints(regionPoints)}</b> titik<span class="atlas-detail__kec">{' '}di <b>{new Set(regionPoints.filter(p => !p.cadangan).map(p => p.display.kecamatan)).size}</b> kecamatan</span></p>{/if}</div><div class="atlas-locator" role="img" aria-label={`Letak ${state.activeRegion} di Provinsi Jambi`}><Locator regions={state.dataset.boundaries} active={state.activeRegion}/></div></div></div>
+        <div class="atlas-detail__main"><div><h1>{state.activeRegion}</h1>{#if progressView && regionTally}<p>Progres Tahapan Pekerjaan <b>{stageShare(regionTally)}%</b></p>
+          <p>Titik Selesai <b>{regionTally.stages[WORK_DONE]}/{regionTally.total}</b> · {doneShare(regionTally)}%</p>{:else}<p><b>{countOfficialPoints(regionPoints)}</b> titik<span class="atlas-detail__kec">{' '}di <b>{new Set(regionPoints.filter(p => !p.cadangan).map(p => p.display.kecamatan)).size}</b> kecamatan</span></p>{/if}</div><div class="atlas-locator" role="img" aria-label={`Letak ${state.activeRegion} di Provinsi Jambi`}><Locator regions={state.dataset.boundaries} active={state.activeRegion}/></div></div></div>
     {:else}<div class="atlas-head"><div><p class="atlas-head__org">Dinas ESDM Provinsi Jambi</p><h1 class="atlas-head__title">Sebaran PUTS {state.year}</h1></div><button class="panel-collapse" type="button" aria-label="Sembunyikan daftar" onclick={collapse}><Icon name="collapse"/></button></div>{/if}
   </div>
   {#if !emptyYear}<search class="panel-search-row"><div class="panel-search"><span class="panel-search__icon"><Icon name="search" size={18}/></span><input id="list-search" type="search" aria-label="Cari titik PUTS" placeholder={state.activeRegion ? `Cari dalam ${state.activeRegion}…` : "Cari lokasi atau kabupaten…"} title="Cari titik, lokasi, kabupaten, atau koordinat" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" bind:value={state.query} bind:this={search} onfocus={() => { if (innerWidth < 960) state.panelOpen = true; }}/>{#if state.query}<button class="panel-search__clear" id="list-search-clear" type="button" aria-label="Hapus pencarian" onclick={() => { state.query = ''; search?.focus({ preventScroll: true }); }}><Icon name="close" size={16}/></button>{/if}</div><button class="locate-btn" class:is-seeking={locator.status === 'seeking'} type="button" aria-label="Terdekat, titik di dekatku" title={locator.status === 'off' ? 'Tampilkan titik di dekat lokasiku' : 'Matikan lokasi'} aria-pressed={locator.status !== 'off'} onclick={locator.toggle}><Icon name="locate" size={22}/><span class="locate-btn__label">Terdekat</span></button></search>{/if}
@@ -219,10 +220,32 @@
     {#if !state.query && !emptyYear}<div class="list-mode" data-mode={state.listMode} role="group" aria-label="Tampilan daftar">
       <span class="list-mode__thumb" aria-hidden="true"></span>
       <button type="button" aria-pressed={state.listMode === 'sebaran'} onclick={() => pickMode('sebaran')}><span>Sebaran</span></button>
-      <button type="button" aria-pressed={state.listMode === 'progres'} onclick={() => pickMode('progres')}><span>Progres</span>{#if provinceTally && state.listMode === 'sebaran'}<span class="list-mode__share">{doneShare(provinceTally)}%</span>{/if}</button>
+      <button type="button" aria-pressed={state.listMode === 'progres'} onclick={() => pickMode('progres')}><span>Progres</span>{#if provinceTally && state.listMode === 'sebaran'}<span class="list-mode__share">{stageShare(provinceTally)}%</span>{/if}</button>
     </div>{/if}
     {#if !emptyYear}{#if progressView}
-      {#if !state.activeRegion}<div class="atlas-summary atlas-summary--total atlas-summary--progress"><div class="progress-total__top"><span aria-hidden="true">Progres</span>{#if today?.list.length}<TodayChip {state} list={today.list}/>{/if}</div><p class="atlas-total atlas-total--progress">{#if provinceTally}<span class="visually-hidden">{provinceTally.stages[WORK_DONE]} dari {provinceTally.total} titik terpasang, {doneShare(provinceTally)}%</span><span class="progress-total__count" aria-hidden="true"><b class="atlas-total__num">{provinceTally.stages[WORK_DONE]}</b><span class="progress-total__of">/{provinceTally.total}</span></span><b class="progress-total__pct" aria-hidden="true">{doneShare(provinceTally)}<small>%</small></b>{:else if state.progressFailed}<span class="progress-total__count" aria-hidden="true"><b class="atlas-total__num is-none">–</b><span class="progress-total__of">/{countOfficialPoints(state.points)}</span></span>{:else}<span class="visually-hidden">Memuat progres dari esdm.cloud…</span><span class="progress-total__count" aria-hidden="true"><span class="skel skel--total"></span><span class="progress-total__of">/{countOfficialPoints(state.points)}</span></span><span class="skel skel--pct" aria-hidden="true"></span>{/if}</p>{#if provinceTally}<StageBar tally={provinceTally}/>{:else if !state.progressFailed}<span class="skel skel--bar" aria-hidden="true"></span>{/if}</div>{/if}
+      {#if !state.activeRegion}
+        <div class="atlas-summary atlas-summary--total atlas-summary--progress">
+          <div class="progress-total__top">
+            <span>Progres Tahapan Pekerjaan</span>
+            {#if today?.list.length}<TodayChip {state} list={today.list}/>{/if}
+          </div>
+          {#if provinceTally}
+            <div class="progress-metrics">
+              <b class="progress-total__pct">{stageShare(provinceTally)}<small>%</small></b>
+              <span class="progress-finished">Titik Selesai
+                <strong>{provinceTally.stages[WORK_DONE]}/{provinceTally.total} · {doneShare(provinceTally)}%</strong>
+              </span>
+            </div>
+            <StageBar tally={provinceTally}/>
+          {:else if state.progressFailed}
+            <span>Progres belum tersedia</span>
+          {:else}
+            <span class="visually-hidden">Memuat progres dari esdm.cloud…</span>
+            <span class="skel skel--pct" aria-hidden="true"></span>
+            <span class="skel skel--bar" aria-hidden="true"></span>
+          {/if}
+        </div>
+      {/if}
     {:else if state.activeRegion}
       {#if filterFlags.length}<div class="atlas-pills" role="group" aria-label="Saring menurut status">
         <button class="atlas-pill" aria-pressed={state.statusFilter === null} onclick={() => state.setFilter(null)}>Semua <b>{countOfficialPoints(regionPoints)}</b></button>

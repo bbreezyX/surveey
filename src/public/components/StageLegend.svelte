@@ -5,13 +5,13 @@
   // Stage 3 (Tiang selesai, awaiting night photo for Lampu) only takes a row when any unit sits there (or is
   // actively filtered), keeping the two-column legend balanced when poles and lamps are accepted together.
   // When onselect is supplied, each legend row doubles as a map/list stage filter with zero extra vertical height.
-  let { tally, repairCount, tight = false, today = null, active = null, onselect }: { tally: StageTally; repairCount: number; tight?: boolean; today?: readonly number[] | null; active?: StageFilter | null; onselect?: (stage: StageFilter) => void } = $props();
+  let { tally, tight = false, today = null, active = null, onselect }: { tally: StageTally; tight?: boolean; today?: readonly number[] | null; active?: StageFilter | null; onselect?: (stage: StageFilter) => void } = $props();
   const visibleSteps = $derived(([4, 3, 2, 1, 0, HELD, REPAIR] as const).filter(stage => (stage !== 3 && stage !== HELD) || tally.stages[stage] > 0 || active === stage));
 </script>
 <ul class="stage-legend" class:stage-legend--tight={tight} class:is-interactive={!!onselect} class:has-active={active !== null}>
   {#each visibleSteps as stage (stage)}
     {@const pressed = active === stage}
-    {@const count = stage === REPAIR ? repairCount : tally.stages[stage]}
+    {@const count = tally.stages[stage]}
     {@const empty = count === 0 && !pressed}
     <li class:repair-filter={stage === REPAIR}>
       {#if onselect}

@@ -15,12 +15,12 @@ export interface Finding { id: number; stages: number[]; reason: string }
 export type Findings = Record<string, Finding>;
 export interface Unit { id: string; nomor: string }
 
-export function recap(units: Unit[], progress: SurveyProgress, findings: Findings) {
+export function recap(units: Unit[], progress: SurveyProgress, findings: Findings, repairs: Repairs = {}) {
   const rows = BUILD_STAGES.map(name => ({ name, physical: 0, held: 0, accepted: 0 }));
   let flagged = 0;
   for (const unit of units) {
     const physical = progress.get(unit.nomor) ?? 0;
-    const accepted = recognized(physical, findings[unit.id]?.stages ?? []);
+    const accepted = recognized(physical, findings[unit.id]?.stages ?? [], !!repairs[unit.id]);
     if (findings[unit.id]) flagged++;
     for (let i = 0; i < physical; i++) {
       rows[i].physical++;
@@ -28,7 +28,7 @@ export function recap(units: Unit[], progress: SurveyProgress, findings: Finding
       else rows[i].held++;
     }
   }
-  return { rows, flagged, total: units.length };
+  return { rows, flagged, total: units.length, counted: rows.reduce((sum, row) => sum + row.accepted, 0) };
 }
 
 /** Match the latest physical stage, before applying the hold or paginating. */
