@@ -15,7 +15,7 @@
   function toggleStage(stage: StageFilter) { state.setStageFilter(state.stageFilter === stage ? null : stage); }
 </script>
 <div class="progress-sum">
-  <StageLegend {tally} today={todaySteps} active={state.stageFilter} onselect={toggleStage}/>
+  <StageLegend {tally} reportedCount={state.points.filter(point => point.finishingReported).length} today={todaySteps} active={state.stageFilter} onselect={toggleStage}/>
   {#if state.stageFilter === null}
     {#if waitingRegions.length === 1}
       {@const only = waitingRegions[0]}

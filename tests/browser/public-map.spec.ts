@@ -707,6 +707,7 @@ test('only Google Maps fills the action row after Tindak Lanjut is submitted', a
   }));
   await page.goto('/?nomor=' + encodeURIComponent(nomor));
   await expect(page.locator('#popup .feature-popup__progress.is-complete')).toBeVisible();
+  await expect(page.locator('#popup .reported-repair')).toHaveText('Perbaikan Dilaporkan');
   const actions = page.locator('#popup .feature-popup__actions');
   await expect(actions.locator('a')).toHaveCount(1);
   const maps = actions.getByRole('link', { name: 'Google Maps' });
@@ -717,4 +718,31 @@ test('only Google Maps fills the action row after Tindak Lanjut is submitted', a
     const width = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     return Math.abs(el.querySelector('a')!.getBoundingClientRect().width - width);
   })).toBeLessThanOrEqual(1);
+});
+
+test('reported repairs filter follows the map into a region, opens the point and resets', async ({ page }) => {
+  const nomor = 'TANJUNG JABUNG TIMUR-KUALA JAMBI-TELUK MAJELIS-004';
+  const other = 'KOTA JAMBI-ALAM BARAJO-BAGAN PETE-001';
+  await page.route('**/api/public/survey-progress*', route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' },
+    json: { stages: { [nomor]: 4, [other]: 4 }, finishing: [nomor, nomor, 'unknown'] },
+  }));
+  await page.goto('/');
+  await page.locator('.list-mode').getByRole('button', { name: /^Progres/ }).click();
+  const filter = page.getByRole('button', { name: /Sudah Ditindaklanjuti\s*1$/ });
+  await expect(filter).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.map-legend')).toContainText('Perbaikan Dilaporkan');
+  await filter.click();
+  await expect(filter).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.progress-cell')).toHaveCount(1);
+  await page.locator('.progress-cell').click();
+  await expect(page.locator('.work-row')).toHaveCount(1);
+  await page.locator('.work-row__main').click();
+  await expect(page.locator('#popup .reported-repair')).toBeVisible();
+  await expect(page.locator('#popup .feature-popup__progress-count')).toHaveText('4/4');
+  await page.locator('#popup-closer').click();
+  await filter.click();
+  await expect(filter).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Kembali ke semua wilayah' }).click();
+  await expect(page.locator('.progress-cell')).not.toHaveCount(1);
 });

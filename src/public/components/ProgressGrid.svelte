@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { SurveyState } from '../state/survey.svelte';
   import { regionKey } from '../data/regions';
-  import { HELD, REPAIR, BUILD_STAGES, STAGE_COUNT_LABEL, matchesStageFilter, tallyStages, TODAY_ARROW, WORK_DONE, workBadgeSvg, workGroups, workStep, type SurveyProgress } from '../../shared/survey/progress';
+  import { FINISHING, HELD, REPAIR, BUILD_STAGES, STAGE_COUNT_LABEL, matchesStageFilter, tallyStages, TODAY_ARROW, WORK_DONE, workBadgeSvg, workGroups, workStep, type SurveyProgress } from '../../shared/survey/progress';
   import Shape from './Shape.svelte';
   // The atlas grid (RegionGrid) counted by build stage: same cells and silhouettes, the dots coloured
   // white / blue / green for not started / under way / terpasang (mockups/survey/j-sel-progres.html, C).
@@ -40,7 +40,7 @@
       <span class="atlas-cell__name">{name.replace(/^Kab\.\s+/i, '')}</span>
       {#if done && (filter === null || filter === WORK_DONE)}<span class="atlas-cell__meta is-done">Semua terpasang · {tally.total}</span>
       {:else if filter !== null}<ul class="progress-next" aria-hidden="true">
-        <li class:is-done={filter === WORK_DONE}><span class="progress-next__badge">{@html workBadgeSvg(filter)}</span><span>{STAGE_COUNT_LABEL[filter]}</span><b>{filteredPoints.length}<small>/{tally.total}</small></b></li>
+        <li class:is-done={filter === WORK_DONE}><span class="progress-next__badge">{@html workBadgeSvg(filter)}</span><span>{filter === FINISHING ? 'Tindak Lanjut' : STAGE_COUNT_LABEL[filter]}</span><b>{filteredPoints.length}<small>/{tally.total}</small></b></li>
       </ul>
       {:else}<ul class="progress-next" aria-hidden="true">
         <li class="is-done" class:is-zero={!tally.stages[WORK_DONE]}><span class="progress-next__badge">{@html workBadgeSvg(WORK_DONE)}</span><span>Terpasang</span><b>{tally.stages[WORK_DONE]}<small>/{tally.total}</small></b></li>

@@ -1,4 +1,4 @@
-import { REPAIR_ICON } from './repair';
+import { FINISHING_ICON, REPAIR_ICON } from './repair';
 import { PROGRESS_REPORT_ORIGIN } from './report';
 // esdm.cloud publishes how far each unit got, by Nomor, so a pin here can say a stage is done without the
 // reader opening the progress list there. Only stages esdm.cloud has accepted count; open reports do not.
@@ -94,20 +94,22 @@ export const workStep = (stage: number) => Math.max(0, Math.min(stage, WORK_DONE
 export const HELD = 5;
 // A repair keeps progress through Tiang but is separate from new work awaiting a lamp.
 export const REPAIR = 6;
-export const STAGE_COUNT_LABEL = ['Belum dimulai', 'Galian selesai', 'Cor selesai', 'Tiang selesai', 'Terpasang', 'Ditahan', 'Perlu Perbaikan'] as const;
+// A filter only. The same unit still belongs to its original construction bucket.
+export const FINISHING = 7;
+export const STAGE_COUNT_LABEL = ['Belum dimulai', 'Galian selesai', 'Cor selesai', 'Tiang selesai', 'Terpasang', 'Ditahan', 'Perlu Perbaikan', 'Sudah Ditindaklanjuti'] as const;
 // Only the progress view needs a mark for "nothing accepted yet": a hollow grey ring, so it reads as empty
 // beside the blue pies without claiming any stage. Never drawn on a pin.
 export const NOT_STARTED_BADGE = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.4" fill="#fff" stroke="#8a99a9" stroke-width="1.4"/></svg>';
 // A step's badge: the hollow ring when untouched, the pin's pie for Galian/Cor/Tiang, and its green check for terpasang.
 const HELD_BADGE = '<svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.2" fill="#c12529"/><path d="M7 3.5v4" stroke="white" stroke-width="1.6" stroke-linecap="round"/><circle cx="7" cy="10.3" r=".95" fill="white"/></svg>';
-export const workBadgeSvg = (step: number) => step === REPAIR ? REPAIR_ICON : step === HELD ? HELD_BADGE : step > 0 ? stageBadgeSvg(step) : NOT_STARTED_BADGE;
+export const workBadgeSvg = (step: number) => step === FINISHING ? FINISHING_ICON : step === REPAIR ? REPAIR_ICON : step === HELD ? HELD_BADGE : step > 0 ? stageBadgeSvg(step) : NOT_STARTED_BADGE;
 // Open reports still ahead of the unit's accepted stage; an already-accepted stage left in the feed is ignored.
 export function openPendingStages(stage: number, pending: readonly number[] | undefined | null): readonly number[] {
   if (!pending?.length || stage >= WORK_DONE) return [];
   const open = pending.filter(item => item > stage);
   return open.length === pending.length ? pending : open;
 }
-interface ProgressUnit { repair?: string; nomor: string; cadangan: boolean; findings?: readonly number[] }
+interface ProgressUnit { finishingReported?: boolean; repair?: string; nomor: string; cadangan: boolean; findings?: readonly number[] }
 // Units per step (stages[0]: none yet, stages[WORK_DONE]: terpasang) plus those with an open report waiting for
 // review. Official units only: Cadangan sits outside the allocation and every other count leaves it out.
 export interface StageTally { counted: number; total: number; stages: number[]; waiting: number }
@@ -150,10 +152,10 @@ export function workGroups<T extends ProgressUnit>(units: readonly T[], progress
   }
   return { due, waiting, done, held, repairs };
 }
-// Stage filter values match tallyStages indices (including HELD), so clicking a legend entry filters the map
-// and lists to the exact count shown on that entry.
-export type StageFilter = 0 | 1 | 2 | 3 | 4 | typeof HELD | typeof REPAIR;
+// FINISHING can overlap the other filters and is deliberately outside tallyStages.
+export type StageFilter = 0 | 1 | 2 | 3 | 4 | typeof HELD | typeof REPAIR | typeof FINISHING;
 export function matchesStageFilter(unit: ProgressUnit, filter: StageFilter, progress: SurveyProgress): boolean {
+  if (filter === FINISHING) return !unit.cadangan && !!unit.finishingReported;
   return !unit.cadangan && (unit.findings?.length ? HELD : unit.repair ? REPAIR : workStep(progress.get(unit.nomor) ?? 0)) === filter;
 }
 // Official units with open reports waiting for review, counted per kabupaten in the caller's region order.

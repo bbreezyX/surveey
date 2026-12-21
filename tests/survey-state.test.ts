@@ -1,4 +1,6 @@
 import { expect, it, vi } from 'vitest';
+import { pointStyle } from '../src/public/map/styles';
+import { FINISHING, HELD, REPAIR, tallyStages } from '../src/shared/survey/progress';
 import { createSurveyState } from '../src/public/state/survey.svelte';
 import { parseSurveyCollection } from '../src/public/data/parse';
 // 001 is flagged because 003 sits on the same pin; 002 stands apart.
@@ -252,4 +254,54 @@ it('caps repair progress at Tiang without changing physical reports', () => {
   expect(state.physical?.get(nomor)).toBe(4);
   expect(state.progress?.get(nomor)).toBe(3);
   expect(state.today?.map(entry => entry.stage)).toEqual([3]);
+});
+
+it('filters reported repairs independently of open findings, holds and construction totals', () => {
+  const data = dataset();
+  const [held, repair, reserve] = data.points;
+  held.findings = [3];
+  repair.repair = 'Tiang';
+  reserve.cadangan = true;
+  const state = createSurveyState(data);
+  state.listMode = 'progres';
+  state.progress = new Map(data.points.map(point => [point.nomor, 4]));
+  const tally = tallyStages(state.points, state.progress!, null);
+  state.finishing = new Set([...data.points.map(point => point.nomor), 'unknown']);
+  const reported = state.points;
+  expect(tallyStages(reported, state.progress!, null)).toEqual(tally);
+  expect(state.progress?.get(held.nomor)).toBe(2);
+  expect(state.progress?.get(repair.nomor)).toBe(3);
+  state.setStageFilter(FINISHING);
+  expect([...state.visibleIds]).toEqual([held.nomor, repair.nomor]);
+  state.finishing = new Set(state.finishing);
+  expect(state.points).toBe(reported);
+  state.setStageFilter(HELD);
+  expect([...state.visibleIds]).toEqual([held.nomor]);
+  state.setStageFilter(REPAIR);
+  expect([...state.visibleIds]).toEqual([repair.nomor]);
+  state.setStageFilter(FINISHING);
+  state.finishing = new Set([repair.nomor]);
+  expect([...state.visibleIds]).toEqual([repair.nomor]);
+  state.finishing = new Set();
+  expect(state.count).toBe(0);
+  state.listMode = 'sebaran';
+  expect(state.stageFilter).toBeNull();
+  expect(state.count).toBe(2);
+  expect(data.points.some(point => point.finishingReported)).toBe(false);
+});
+
+it('keeps the construction marker when adding the blue repair badge to cached pin styles', () => {
+  const point = dataset().points[1];
+  const reported = { ...point, finishingReported: true };
+  for (const resolution of [10, 200]) {
+    const original = pointStyle(point, resolution, false, false, 4);
+    const marked = pointStyle(reported, resolution, false, false, 4);
+    expect(original).toHaveLength(2);
+    expect(marked).toHaveLength(3);
+    expect(marked[1].getImage()!.getDisplacement()[0]).toBeGreaterThan(0);
+    expect(marked[2].getImage()!.getDisplacement()[0]).toBeLessThan(0);
+    expect(pointStyle(point, resolution, false, false, 4)).toBe(original);
+    expect(pointStyle({ ...reported, findings: [3] }, resolution)).toHaveLength(2);
+    expect(pointStyle({ ...reported, cadangan: true }, resolution)).toHaveLength(1);
+  }
 });

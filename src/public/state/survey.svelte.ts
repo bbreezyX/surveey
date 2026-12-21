@@ -82,10 +82,20 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
   // unit must then stand somewhere else.
   const sortedPoints = $derived(dataset.points.filter(point => point.tahun === year).sort((a, b) => collator.compare(a.nomor, b.nomor)));
   const stackedPoints = $derived(stillStacked(sortedPoints));
+  const reportedPoints = new WeakMap<SurveyPoint, SurveyPoint>();
   const verifiedPoints = new WeakMap<SurveyPoint, SurveyPoint>();
   let previousPoints: SurveyPoint[] = [];
   const points = $derived.by(() => {
-    const next = sortedPoints.map(point => {
+    const next = sortedPoints.map(source => {
+      let point = source;
+      if (!source.cadangan && finishing?.has(source.nomor)) {
+        let reported = reportedPoints.get(source);
+        if (!reported) {
+          reported = { ...source, finishingReported: true };
+          reportedPoints.set(source, reported);
+        }
+        point = reported;
+      }
       if (!point.duplikat || (stackedPoints.has(point.nomor) && !physical?.get(point.nomor))) return point;
       let verified = verifiedPoints.get(point);
       if (!verified) {

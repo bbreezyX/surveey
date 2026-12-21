@@ -11,10 +11,11 @@ import type { FeatureLike } from 'ol/Feature';
 import type { SurveyPoint } from '../../shared/survey/types';
 import { toDisplayCase } from '../../shared/survey/display';
 import * as symbols from './pin-symbols';
-import { REPAIR_ICON } from '../../shared/survey/repair';
+import { FINISHING_ICON, REPAIR_ICON } from '../../shared/survey/repair';
 import { stageBadgeSvg, stageDone, type SurveyProgress } from '../../shared/survey/progress';
 import { regionKey } from '../data/regions';
 const cache = new Map<string, Style[]>();
+const finishingSrc = 'data:image/svg+xml,' + encodeURIComponent(FINISHING_ICON);
 const badgeSrc = (stage: number) => `data:image/svg+xml,${encodeURIComponent(stageBadgeSvg(stage))}`;
 export function pointStyle(point: SurveyPoint, resolution: number, selected = false, hovered = false, stage = 0): Style[] {
   // A stage accepted on esdm.cloud means the crew found the spot and dug there, so the shared-coordinate
@@ -26,7 +27,8 @@ export function pointStyle(point: SurveyPoint, resolution: number, selected = fa
   // admits stages 1 to 4, and each one draws its own badge.
   const badge = kind === 'cadangan' ? 0 : stage;
   const hasFinding = !!point.findings?.length;
-  const key = `${!!point.repair}|${hasFinding}|${kind}|${dot ? radius : 'pin'}|${selected}|${hovered}|${badge}`;
+  const reported = !!point.finishingReported && !point.cadangan;
+  const key = `${reported}|${!!point.repair}|${hasFinding}|${kind}|${dot ? radius : 'pin'}|${selected}|${hovered}|${badge}`;
   const cached = cache.get(key); if (cached) return cached;
   const fill = kind === 'cadangan' ? '#c5cdd6' : kind === 'belum' ? '#f4f6f8' : '#fee50f';
   const stroke = kind === 'duplikat' ? '#e8731a' : kind === 'belum' ? '#6b7a8c' : '#293d50';
@@ -41,6 +43,14 @@ export function pointStyle(point: SurveyPoint, resolution: number, selected = fa
     // Sits on the pin head's upper right (or the dot's edge) so the yellow pin and its status ring stay readable.
     const lift = hovered ? 1.12 : 1, displacement = dot ? [radius + (hovered ? 2 : 0), radius + (hovered ? 2 : 0)] : selected ? [10, 33] : [Math.round(9 * lift), Math.round(27 * lift)];
     styles.push(new Style({ image: new Icon({ src: badgeSrc(badge), displacement }), zIndex: (selected ? 10 : hovered ? 5 : 2) + .5 }));
+  }
+  if (reported) {
+    // Opposite the stage badge. A finding or an outstanding repair keeps its own marker.
+    const lift = hovered ? 1.12 : 1;
+    const displacement = dot ? [-radius - 1, radius + 1] : point.repair && !hasFinding
+      ? [-11, 10] : selected ? [-11, 33] : [-10 * lift, 27 * lift];
+    const icon = new Icon({ src: finishingSrc, displacement, scale: dot ? .44 : selected ? .66 : .56 });
+    styles.push(new Style({ image: icon, zIndex: selected ? 11 : hovered ? 6 : 4.5 }));
   }
   if (selected) styles.unshift(new Style({ image: new CircleStyle({ radius: 15, fill: new Fill({ color: kind === 'cadangan' || kind === 'belum' ? 'rgba(107,122,140,.24)' : 'rgba(254,229,15,.26)' }), stroke: new Stroke({ color: 'rgba(255,255,255,.7)', width: 1.5 }) }), zIndex: 9 }));
   cache.set(key, styles); return styles;

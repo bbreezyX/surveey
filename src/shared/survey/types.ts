@@ -6,6 +6,8 @@ export interface CoordinatePair { lat: number; lon: number }
 export interface DisplayParts { code: string; primary: string; secondary: string; showsKeterangan: boolean; desa: string; kecamatan: string }
 export interface SurveyPoint extends PointFlags {
   repair?: string;
+  /** Live evidence from ESDM, independent of any outstanding survey findings. */
+  finishingReported?: boolean;
   findings?: readonly number[];
   id: string; nomor: string; nama: string; jalur: string; alamat: string;
   keterangan: string; tanggal: string; photo: string; catatan: string;

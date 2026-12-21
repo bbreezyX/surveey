@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { REPAIR_ICON } from '../../shared/survey/repair';
+  import { FINISHING_ICON, REPAIR_ICON } from '../../shared/survey/repair';
   import type { SurveyPoint, SurveyDataset } from '../../shared/survey/types';
   import { legacyPhotoUrl } from '../../shared/survey/media';
   import { googleMapsUrl } from '../../shared/survey/coordinates';
@@ -13,7 +13,8 @@
   // pending: open stages reported on esdm.cloud/lapangan awaiting review, so crews see reports already in flight.
   // reported: the stage a crew just sent from esdm.cloud/lapangan, set only once the feed holds that report.
   // points: the state's points, not dataset.points, so the inset's dots drop a verification mark the pins dropped.
-  let { point, points, dataset, finishing = null, progressFailed = false, stage = null, pending = null, reported = null }: { finishing?: boolean | null; progressFailed?: boolean; point: SurveyPoint; points: readonly SurveyPoint[]; dataset: SurveyDataset; stage?: number | null; pending?: readonly number[] | null; reported?: { stage: number; receipt: ReportReceipt } | null } = $props();
+  let { point, points, dataset, progressFailed = false, stage = null, pending = null, reported = null }: { progressFailed?: boolean; point: SurveyPoint; points: readonly SurveyPoint[]; dataset: SurveyDataset; stage?: number | null; pending?: readonly number[] | null; reported?: { stage: number; receipt: ReportReceipt } | null } = $props();
+  const finishing = $derived(point.finishingReported);
   const findings = $derived(point.findings ?? []);
   const countedStage = $derived(stage === null ? 0 : recognized(stage, findings, !!point.repair));
   const first = $derived(Math.min(...findings));
@@ -49,6 +50,9 @@
     <!-- Code and region read as one line; the coordinate moves out of the meta list into a compact badge that wraps under them when the region name is long. -->
     <p class="feature-popup__eyebrow"><span class="feature-popup__id">Titik {point.display.code} · {point.kabupaten}</span><span class="feature-popup__coord" title={point.belum ? 'Koordinat Perkiraan' : 'Koordinat'}>{#if point.belum}<span aria-hidden="true">≈ </span><span class="visually-hidden">Koordinat Perkiraan </span>{:else}<span class="visually-hidden">Koordinat </span>{/if}{point.koordinat}</span></p>
     <h3 class="feature-popup__title">{point.display.primary}</h3>
+    {#if finishing}
+      <p class="reported-repair">{@html FINISHING_ICON}Perbaikan Dilaporkan</p>
+    {/if}
     <dl class="feature-popup__meta">
       {#each [{ label: 'Alamat', value: point.alamat }, { label: 'Dokumentasi', value: point.tanggal }, { label: 'Keterangan', value: point.display.showsKeterangan ? '' : point.keterangan }] as row (row.label)}
         {#if row.value}<div class="feature-popup__meta-row"><div class="meta-icon" aria-hidden="true"><Icon name={row.label === 'Alamat' ? 'location' : row.label.startsWith('Koordinat') ? 'coordinate' : row.label === 'Dokumentasi' ? 'calendar' : 'info'} size={16}/></div><div><dt>{row.label}</dt><dd>{row.value}</dd></div></div>{/if}
@@ -105,6 +109,13 @@
 </div>
 
 <style>
+.reported-repair {
+  display: flex; align-items: center; gap: 5px; width: fit-content;
+  margin: 8px 0 0; padding: 4px 10px 4px 5px; border-radius: 999px;
+  background: #e2f2ff; color: #07528a; font-size: 13px; font-weight: 700;
+}
+.reported-repair :global(svg) { width: 20px; height: 20px; }
+
 .finding { margin-top: 14px; font-size: 13px; line-height: 1.45; color:#314559; }
 .finding h4 { display:flex; align-items:center; gap:7px; color:#ad2328; font-size:16px; font-weight:750; margin:0; }
 .finding h4 span { border-radius:50%; background:#c12529; text-align:center; color:white; width:18px; line-height:18px; font-size:14px; }
