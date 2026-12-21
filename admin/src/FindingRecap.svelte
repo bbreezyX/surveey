@@ -14,7 +14,7 @@
   <h3>Rekap progres</h3>
   <p>{area} · {summary.total} titik resmi</p>
   {#if ready}
-    <div class="metric"><strong>{share(installed.accepted, summary.total)}</strong> terpasang diakui</div>
+    <div class="metric">Progres <strong>{share(installed.accepted, summary.total)}</strong></div>
     <div class="track" aria-hidden="true">
       <span style:width={100 * installed.accepted / (summary.total || 1) + '%'}></span>
       <span style:width={100 * installed.held / (summary.total || 1) + '%'}></span>
@@ -36,7 +36,7 @@
   h3, p { margin: 0 0 5px; }
   p { font-size: 13px; color: #526273; }
   .metric { margin-top: 22px; font-weight: 600; }
-  strong { font-size: 32px; letter-spacing: -1px; color: var(--blue); margin-right: 4px; }
+  strong { font-size: 32px; letter-spacing: -1px; color: var(--blue); margin-left: 4px; }
   .track { display:flex; height: 9px; border-radius: 9px; overflow: hidden; background: #e7ecf1; margin: 6px 0 9px; }
   .track span { background: var(--blue); }
   .track span + span { background: #d16034; }
