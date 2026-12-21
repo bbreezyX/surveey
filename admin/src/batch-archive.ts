@@ -46,6 +46,7 @@ export function toggleBatchPoint(
   selected: ReadonlyMap<string, BatchArchiveItem>,
   point: ListPoint,
   includeArchived = false,
+  limit = BATCH_ARCHIVE_LIMIT,
 ): { next: Map<string, BatchArchiveItem>; limited: boolean } {
   const next = new Map(selected);
   if (point.archived && !includeArchived) return { next, limited: false };
@@ -53,7 +54,7 @@ export function toggleBatchPoint(
     next.delete(point.id);
     return { next, limited: false };
   }
-  if (next.size >= BATCH_ARCHIVE_LIMIT) {
+  if (next.size >= limit) {
     return { next, limited: true };
   }
   next.set(point.id, toBatchArchiveItem(point));
@@ -64,6 +65,7 @@ export function toggleBatchGroup(
   selected: ReadonlyMap<string, BatchArchiveItem>,
   points: readonly ListPoint[],
   includeArchived = false,
+  limit = BATCH_ARCHIVE_LIMIT,
 ): { next: Map<string, BatchArchiveItem>; limited: boolean } {
   const selectable = points.filter(point => includeArchived || !point.archived);
   const next = new Map(selected);
@@ -76,7 +78,7 @@ export function toggleBatchGroup(
   let limited = false;
   for (const point of selectable) {
     if (next.has(point.id)) continue;
-    if (next.size >= BATCH_ARCHIVE_LIMIT) {
+    if (next.size >= limit) {
       limited = true;
       break;
     }

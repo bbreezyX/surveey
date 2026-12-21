@@ -562,8 +562,8 @@ def change_findings(actor, items, stages, reason, resolve):
 
     permission(actor, 'publish')
     note = text(reason, 'Catatan', 1500, required=True)
-    if type(resolve) is not bool or not isinstance(items, list) or not 1 <= len(items) <= 100:
-        raise Problem('Pilih 1–100 titik.')
+    if type(resolve) is not bool or not isinstance(items, list) or not 1 <= len(items) <= 500:
+        raise Problem('Pilih 1–500 titik.')
     if (not isinstance(stages, list) or any(type(s) is not int or s not in range(1, 5) for s in stages)
             or len(set(stages)) != len(stages) or bool(stages) == resolve):
         raise Problem('Tahap temuan tidak valid.')
@@ -575,18 +575,21 @@ def change_findings(actor, items, stages, reason, resolve):
     points = list(Point.objects.select_for_update().filter(pk__in=selected.keys()).order_by('pk'))
     if len(points) != len(items):
         raise Problem('Ada titik ganda atau tidak ditemukan.')
+    existing = {f.point_id: f for f in Finding.objects.filter(point_id__in=selected.keys())}
+    events = []
     for point in points:
         item = selected[str(point.pk)]
-        current = Finding.objects.filter(point=point).first()
+        current = existing.get(point.pk)
         if (point.revision != item['revision'] or bool(current) != resolve
                 or item['finding'] != (current.pk if current else 0)
                 or (not resolve and (point.archived or point.state.get('status') == 'Cadangan'))):
             raise Problem('Status titik atau temuan berubah. Muat ulang dan periksa pilihan.', 409)
-        if current:
-            audit(actor, 'finding.resolved', point.pk, before={'nomor': point.nomor,
-                'stages': current.stages, 'reason': current.reason}, reason=note)
-            current.delete()
-        else:
-            Finding.objects.create(point=point, stages=sorted(stages), reason=note)
-            audit(actor, 'finding.opened', point.pk, after={'nomor': point.nomor,
-                'stages': sorted(stages)}, reason=note)
+        events.append(AuditEvent(actor=actor, target=str(point.pk), reason=note,
+            action='finding.resolved' if current else 'finding.opened',
+            before={'nomor': point.nomor, 'stages': current.stages, 'reason': current.reason} if current else None,
+            after=None if current else {'nomor': point.nomor, 'stages': sorted(stages)}))
+    if resolve:
+        Finding.objects.filter(pk__in=[f.pk for f in existing.values()]).delete()
+    else:
+        Finding.objects.bulk_create([Finding(point=p, stages=sorted(stages), reason=note) for p in points])
+    AuditEvent.objects.bulk_create(events)

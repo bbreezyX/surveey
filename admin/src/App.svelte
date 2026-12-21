@@ -8,14 +8,14 @@
   import EditorWing from './EditorWing.svelte';
   import FindingSheet from './FindingSheet.svelte';
   import FindingRecap from './FindingRecap.svelte';
-  import type { Findings, Unit } from './findings';
+  import { FINDING_LIMIT, PROGRESS_FILTERS, matchingFindings, type Findings, type Unit } from './findings';
   import BatchArchiveSheet from './BatchArchiveSheet.svelte';
   import Drafts from './Drafts.svelte';
   import Accounts from './Accounts.svelte';
   import CoordinateMap from './CoordinateMap.svelte';
   import Select from './Select.svelte';
   import AddressPicker from './AddressPicker.svelte';
-  import { listSections, type ListPoint } from './list-points';
+  import { toListPoint, listSections, type ListPoint } from './list-points';
   import {
     BATCH_ARCHIVE_LIMIT,
     syncBatchSelection,
@@ -50,7 +50,36 @@
   let resolving = $state(false);
   let findings = $state.raw<Findings>({});
   let units = $state.raw<Unit[]>([]);
+  let progress = $state.raw<SurveyProgress>(new Map());
   let progressReady = $state(false);
+  let progressFilter = $state('');
+  let batchLimit = $derived(findingMode ? FINDING_LIMIT : BATCH_ARCHIVE_LIMIT);
+  let searchPending = $state(false);
+  let candidates = $state.raw<PointRow[]>([]);
+  let matching = $derived(matchingFindings(candidates, findings, resolving, progress, progressFilter));
+  let allMatchingSelected = $derived(matching.length > 0 && matching.every(row => batchSelected.has(row.id)));
+  function showFindingPage(page: number) {
+    total = matching.length;
+    pages = Math.max(1, Math.ceil(total / 50));
+    listPage = Math.max(1, Math.min(page, pages));
+    points = matching.slice((listPage - 1) * 50, listPage * 50);
+  }
+  function changePage(page: number) {
+    if (findingMode) showFindingPage(page);
+    else { listPage = page; void loadPoints(); }
+  }
+  function chooseProgress(value: string) {
+    if (submitting || progressFilter === value) return;
+    progressFilter = value;
+    clearBatchSelection();
+    showFindingPage(1);
+  }
+  function toggleAllMatches() {
+    if (busy || searchPending || !findingMode || matching.length > FINDING_LIMIT) return;
+    if (allMatchingSelected) { clearBatchSelection(); return; }
+    clearBatchSelection();
+    toggleBatchSelectGroup(matching.map(toListPoint));
+  }
   let areaUnits = $derived(units.filter(unit => !region || unit.nomor.toUpperCase().startsWith(region + '-') ||
     (region === 'BUNGO' && unit.nomor.toUpperCase().startsWith('MUARO BUNGO-'))));
   function selectable(point: ListPoint) {
@@ -97,7 +126,6 @@
   let allPageSelected = $derived(visibleActivePoints.length > 0 && visibleActivePoints.every(point => batchSelected.has(point.id)));
   // Build stage per Nomor from esdm.cloud, the same feed as the public map's chips. Optional:
   // a slow or failed esdm.cloud leaves the list as it was. Cadangan units are not built.
-  let progress = $state.raw<SurveyProgress>(new Map());
   const stageOf = (nomor: string, cadangan: boolean) => cadangan ? 0 : progress.get(nomor) ?? 0;
   // Reports a crew sent from esdm.cloud/lapangan that nobody has accepted there yet. Filtered
   // through openPendingStages so already-accepted stages left in the feed do not show as pending.
@@ -122,8 +150,12 @@
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let auditTimer: ReturnType<typeof setTimeout> | undefined;
   type PointFilters = Partial<{ region: string; status: string }>;
-  function refresh(filters?: PointFilters) { clearTimeout(searchTimer); listPage = 1; tidying = ''; loadPoints(filters); }
-  function queueSearch() { clearTimeout(searchTimer); searchTimer = setTimeout(refresh, 300); }
+  function refresh(filters?: PointFilters) {
+    clearTimeout(searchTimer); searchPending = false; listPage = 1; tidying = '';
+    if (findingMode) clearBatchSelection();
+    void loadPoints(filters);
+  }
+  function queueSearch() { if (findingMode) clearBatchSelection(); searchPending = true; clearTimeout(searchTimer); searchTimer = setTimeout(refresh, 300); }
   function queueAuditSearch() { clearTimeout(auditTimer); auditTimer = setTimeout(loadAudit, 300); }
   // Clicking an overview tally filters the list to those points; clicking again clears it.
   // Search and region reset so the filtered list matches the global count shown in the card.
@@ -139,6 +171,7 @@
     refresh();
   }
   function resetAllFilters() {
+    if (findingMode) chooseProgress('');
     q = ''; status = ''; region = ''; pendingOnly = false;
     refresh();
   }
@@ -160,7 +193,9 @@
   function failed(e: unknown) { error = e instanceof Error ? e.message : 'Permintaan gagal.'; }
   type PointsResponse = { units: Unit[]; findings: Findings; items: PointRow[]; total: number; page: number; pages: number; counts: Counts; pending_drafts: number; missing_photo: number; gaps: Record<string, number[]> };
   function applyPointsResponse(result: PointsResponse) {
-    points = result.items; total = result.total; listPage = result.page; pages = result.pages;
+    if (!findingMode) {
+      points = result.items; total = result.total; listPage = result.page; pages = result.pages;
+    }
     counts = result.counts; gaps = result.gaps;
     pendingDrafts = result.pending_drafts ?? 0; missingPhoto = result.missing_photo ?? 0;
     if (findingMode && batchSelectedList.some(item => findings[item.id]?.id !== result.findings[item.id]?.id)) {
@@ -168,6 +203,11 @@
       batchError = 'Temuan berubah. Pilih ulang titik yang akan diproses.';
     }
     findings = result.findings; units = result.units;
+    if (findingMode) {
+      if (result.items.length !== result.total) throw new Error('Daftar titik belum lengkap. Muat ulang sebelum memilih semua.');
+      candidates = result.items;
+      showFindingPage(listPage);
+    }
     if (!findingMode && batchSelected.size) batchSelected = syncBatchSelection(batchSelected, result.items);
   }
   async function loadPoints(filters: PointFilters = {}) {
@@ -175,10 +215,16 @@
     error = ''; loadingList = true;
     try {
       const params = new URLSearchParams({ q, region, status, page: String(listPage), archived: archived ? '1' : '0', ...filters });
+      if (findingMode) params.set('finding_list', '1');
       if (pendingOnly && openPendingNomors.length) params.set('nomors', openPendingNomors.join(','));
       const result = await api<PointsResponse>(`points?${params}`);
       if (requestId === pointsRequest) applyPointsResponse(result);
-    } catch(e) { if (requestId === pointsRequest) failed(e); } finally { if (requestId === pointsRequest) loadingList = false; }
+    } catch(e) {
+      if (requestId === pointsRequest) {
+        if (findingMode) { candidates = []; showFindingPage(1); }
+        failed(e);
+      }
+    } finally { if (requestId === pointsRequest) loadingList = false; }
   }
   function refreshMap() {
     api<{items: MapPoint[]}>('points/map').then(result => { mapPoints = result.items; backdrop?.setPoints(result.items); }).catch(() => {});
@@ -293,13 +339,14 @@
   function startCreate() { closeBatchMode(); creating = true; detail = undefined; editor = undefined; backdrop?.setSelected(null); newPoint = emptyState(); newReason = ''; pane = 'edit'; }
   function openFindings(resolve: boolean) {
     clearBatchSelection();
+    progressFilter = ''; candidates = [];
     batchMode = true; findingMode = true; resolving = resolve;
     creating = false; tidying = ''; message = ''; pendingOnly = false;
     status = resolve ? 'temuan' : 'resmi'; archived = false;
     pane = 'edit'; refresh();
   }
   async function saveFindings(stages: number[], reason: string) {
-    if (!canPublish || !findingMode || submitting || !batchSelected.size) return;
+    if (!canPublish || !findingMode || busy || searchPending || !batchSelected.size) return;
     submitting = true; batchError = '';
     const items = batchSelectedList.map(({ id, revision }) => ({ id, revision, finding: findings[id]?.id ?? 0 }));
     const resolve = resolving;
@@ -312,8 +359,10 @@
     finally { submitting = false; }
   }
   function closeBatchMode() {
-    if (findingMode) { pane = 'list'; status = ''; refresh(); }
+    const wasFinding = findingMode;
+    if (wasFinding) { pane = 'list'; status = ''; progressFilter = ''; candidates = []; }
     findingMode = false; resolving = false; batchMode = false; batchReason = '';
+    if (wasFinding) refresh();
     clearBatchSelection();
   }
   function toggleBatchMode() {
@@ -322,12 +371,12 @@
   }
   function clearBatchSelection() { batchSelected = new Map(); batchLimitHit = false; batchError = ''; }
   function toggleBatchSelectPoint(point: ListPoint) {
-    const result = toggleBatchPoint(batchSelected, point, findingMode && resolving);
+    const result = toggleBatchPoint(batchSelected, point, findingMode && resolving, batchLimit);
     batchSelected = result.next; batchLimitHit = result.limited; batchError = '';
   }
   function toggleBatchSelectGroup(items: readonly ListPoint[]) {
-    if (submitting || loadingList) return;
-    const result = toggleBatchGroup(batchSelected, items.filter(selectable), findingMode && resolving);
+    if (submitting || loadingList || searchPending) return;
+    const result = toggleBatchGroup(batchSelected, items.filter(selectable), findingMode && resolving, batchLimit);
     batchSelected = result.next; batchLimitHit = result.limited; batchError = '';
   }
   function removeBatchItem(id: string) {
@@ -382,7 +431,13 @@
       else idleWarningMinutes = null;
     }, 15_000);
     // no-cache: esdm.cloud allows a 60 s browser copy, which hid a stage just accepted there.
-    fetch(PROGRESS_URL, { credentials: 'omit', cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(v => { if (v?.stages && typeof v.stages === 'object') { progressReady = true; progress = parseProgress(v); pending = parsePending(v); } }).catch(() => {});
+    fetch(PROGRESS_URL, { credentials: 'omit', cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(v => {
+      if (!v?.stages || typeof v.stages !== 'object') return;
+      progress = parseProgress(v);
+      pending = parsePending(v);
+      progressReady = true;
+      if (findingMode) showFindingPage(listPage);
+    }).catch(() => {});
     (async () => {
       try {
         const result = await api<{account: Account; csrf: string; idle_seconds?: number; points: PointsResponse; regions: typeof regions; map: {items: MapPoint[]}}>('bootstrap');
@@ -437,8 +492,8 @@
   {:else if page === 'points'}
     <section class="editor sheet-body">
       {#if findingMode}
-        {#key resolving}
-          <FindingSheet items={batchSelectedList} {points} {findings} {busy} error={batchError} resolve={resolving}
+        {#key resolving + '-' + (batchSelectedList.length > 0)}
+          <FindingSheet items={batchSelectedList} {points} {findings} busy={busy || searchPending} error={batchError} resolve={resolving}
             {progress} ready={progressReady} limitHit={batchLimitHit} onClose={closeBatchMode}
             onList={() => pane = 'list'} onSwitch={() => openFindings(!resolving)}
             onRemove={removeBatchItem} onSubmit={saveFindings}/>
@@ -559,10 +614,18 @@
           <div class="filter-row">
             <Select variant="pill" label="Kabupaten/Kota" value={region} onchange={value => { region = value; pendingOnly = false; refresh({ region: value }); }} options={regionOptions}/>
           </div>
-          <div class="filter-row">
-            <Select variant="pill" label="Status" value={status} onchange={value => { status = value; pendingOnly = false; refresh({ status: value }); }} options={[{ value: '', label: 'Semua Status' }, { value: 'resmi', label: 'Alokasi Resmi' }, { value: 'temuan', label: 'Temuan Aktif' }, { value: 'pasti', label: 'Titik Pasti' }, { value: 'Cadangan', label: 'Cadangan' }, { value: 'Belum Ditetapkan', label: 'Belum Ditetapkan' }, { value: 'duplikat', label: 'Perlu Verifikasi' }, { value: 'drafts', label: 'Ada Draf Menunggu' }, { value: 'tanpa_foto', label: 'Tanpa Foto Survei' }, { value: 'urut', label: 'Nomor Belum Urut' }]}/>
-            <label class="switch-row"><span class="ctl-switch"><input type="checkbox" checked={archived && !officialOnly} onchange={event => { archived = event.currentTarget.checked; refresh(); }} disabled={officialOnly}><span class="ctl-switch__track" aria-hidden="true"><span class="ctl-switch__thumb"></span></span></span>Sertakan Arsip</label>
-          </div>
+          {#if findingMode}
+            <div class="filter-row">
+              {#if progressReady}
+                <Select variant="pill" label="Progres fisik" value={progressFilter} onchange={chooseProgress} options={PROGRESS_FILTERS}/>
+              {:else}<span class="progress-unavailable">Filter progres fisik belum tersedia</span>{/if}
+            </div>
+          {:else}
+            <div class="filter-row">
+              <Select variant="pill" label="Status" value={status} onchange={value => { status = value; pendingOnly = false; refresh({ status: value }); }} options={[{ value: '', label: 'Semua Status' }, { value: 'resmi', label: 'Alokasi Resmi' }, { value: 'temuan', label: 'Temuan Aktif' }, { value: 'pasti', label: 'Titik Pasti' }, { value: 'Cadangan', label: 'Cadangan' }, { value: 'Belum Ditetapkan', label: 'Belum Ditetapkan' }, { value: 'duplikat', label: 'Perlu Verifikasi' }, { value: 'drafts', label: 'Ada Draf Menunggu' }, { value: 'tanpa_foto', label: 'Tanpa Foto Survei' }, { value: 'urut', label: 'Nomor Belum Urut' }]}/>
+              <label class="switch-row"><span class="ctl-switch"><input type="checkbox" checked={archived && !officialOnly} onchange={event => { archived = event.currentTarget.checked; refresh(); }} disabled={officialOnly}><span class="ctl-switch__track" aria-hidden="true"><span class="ctl-switch__thumb"></span></span></span>Sertakan Arsip</label>
+            </div>
+          {/if}
         </form>
       </search>
       {#if canPublish && !batchMode}
@@ -597,14 +660,18 @@
         <p><b>{total}</b> Titik Ditemukan</p>
         <button type="button" class="text-action" class:text-action--danger={batchMode} aria-pressed={batchMode} disabled={submitting} onclick={toggleBatchMode}>{findingMode ? 'Tutup Temuan' : batchMode ? 'Selesai Pilih' : 'Arsipkan Massal'}</button>
       </div>
+      {#if findingMode && matching.length}
+        <button type="button" class="btn-ghost all-matches" disabled={busy || searchPending || matching.length > FINDING_LIMIT}
+          onclick={toggleAllMatches}>{allMatchingSelected ? 'Lepas semua' : 'Pilih semua hasil'} ({matching.length})</button>
+      {/if}
       {#if batchMode}
         <div class="batch-bar" aria-live="polite">
-          <span class="batch-bar__count"><b>{batchSelectedList.length}</b>/{BATCH_ARCHIVE_LIMIT} dipilih</span>
+          <span class="batch-bar__count"><b>{batchSelectedList.length}</b>/{batchLimit} dipilih</span>
           <span class="batch-bar__actions">
-            {#if visibleActivePoints.length}
+            {#if visibleActivePoints.length && (!findingMode || pages > 1)}
               <button type="button" class="text-action" onclick={() => toggleBatchSelectGroup(visibleActivePoints)}>{allPageSelected ? 'Lepas Halaman' : 'Pilih Halaman'}</button>
             {/if}
-            {#if batchSelectedList.length}
+            {#if batchSelectedList.length && !allMatchingSelected}
               <button type="button" class="text-action text-action--danger" onclick={clearBatchSelection}>Kosongkan</button>
             {/if}
           </span>
@@ -640,7 +707,7 @@
                   </span>
                 </div>
                 {#if !batchMode && tidying === tidyKey}<form class="desa-tidy" onsubmit={event => tidy(event, prefix, group.head.title)}><p class="desa-tidy__note">Nomor aktif menjadi 001, 002, … dan langsung terbit.</p>{#if desaHasFieldProgress(group.items)}<p class="pin-warning desa-tidy__warn">Ada unit di desa ini yang sudah punya progres di esdm.cloud. Mengubah Nomor dapat memengaruhi pencocokan laporan lapangan.</p>{/if}<button type="submit" class="btn-primary" disabled={submitting}>Rapikan</button><button type="button" class="btn-ghost" onclick={() => tidying = ''}>Batal</button></form>{/if}
-                {#if gaps[prefix]}<p class="status-flag status-flag--urut atlas-desa__flag">Nomor Belum Urut ({gaps[prefix].map(n => String(n).padStart(3, '0')).join(', ')})</p>{/if}
+                {#if !findingMode && gaps[prefix]}<p class="status-flag status-flag--urut atlas-desa__flag">Nomor Belum Urut ({gaps[prefix].map(n => String(n).padStart(3, '0')).join(', ')})</p>{/if}
                 {#if group.head.line}<p class="atlas-desa__note">Rekapan: {group.head.line}</p>{/if}
                 {#if group.shared}<p class="atlas-desa__note">{group.shared}</p>{/if}
                 <div class="atlas-units">
@@ -653,9 +720,9 @@
                     <button
                       class="atlas-pt"
                       class:is-batch-selected={picked}
-                      class:is-batch-disabled={batchMode && (!selectable(point) || submitting || loadingList)}
+                      class:is-batch-disabled={batchMode && (!selectable(point) || submitting || loadingList || searchPending)}
                       type="button"
-                      disabled={batchMode && (!selectable(point) || submitting || loadingList)}
+                      disabled={batchMode && (!selectable(point) || submitting || loadingList || searchPending)}
                       aria-pressed={batchMode ? picked : detail?.id === point.id}
                       aria-label={[`Titik ${point.display.code}`, badgeOf(editorState(point)).label, point.drafts ? 'Ada Draf Menunggu' : '', point.display.primary, findingLabel, stage ? stageSummary(stage) : '', waiting ? pendingSummary(waiting) : ''].filter(Boolean).join('. ')}
                       onclick={() => batchMode ? toggleBatchSelectPoint(point) : select(point.id)}
@@ -692,9 +759,9 @@
         </div>
       {/if}
       <div class="list-pager">
-        <button type="button" class="text-action" disabled={busy || listPage <= 1} onclick={() => { listPage--; loadPoints(); }}><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Sebelumnya</button>
+        <button type="button" class="text-action" disabled={busy || listPage <= 1} onclick={() => { changePage(listPage - 1); }}><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Sebelumnya</button>
         <span class="list-pager__count" title="Halaman {listPage} dari {pages}"><b>{listPage}</b> dari {pages}</span>
-        <button type="button" class="text-action" disabled={busy || listPage >= pages} onclick={() => { listPage++; loadPoints(); }}>Berikutnya<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+        <button type="button" class="text-action" disabled={busy || listPage >= pages} onclick={() => { changePage(listPage + 1); }}>Berikutnya<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
       </div>
     </aside>
     <aside class="wing wing-r" aria-label={findingMode ? 'Rekap progres' : 'Foto dan Lokasi'} in:fold={{ side: 'right', delay: 460 }} out:foldAway={{ side: 'right' }}>

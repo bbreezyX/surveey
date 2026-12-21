@@ -67,3 +67,27 @@ class FindingTests(TestCase):
         restored = points(factory.get(url, HTTP_IF_NONE_MATCH=current['ETag']))
         self.assertEqual(restored['ETag'], baseline['ETag'])
         self.assertEqual(json.loads(restored.content), published)
+
+    def test_all_pages_and_batch_limits(self):
+        from django.test import RequestFactory
+        from .views import point_list_payload
+
+        Point.objects.all().update(state={'archived': False, 'duplikat': False, 'status': ''})
+        Point.objects.bulk_create([Point(nomor=f'KERINCI-SIULAK-UJI-{i:03}',
+            state={'archived': False, 'duplikat': False, 'status': ''}) for i in range(1, 501)])
+        request = RequestFactory().get('/admin/api/points', {'region': 'KERINCI', 'status': 'resmi'})
+        request.user = self.actor
+        self.assertEqual(len(point_list_payload(request)['items']), 50)
+        request = RequestFactory().get('/admin/api/points', {'region': 'KERINCI', 'status': 'resmi', 'finding_list': '1'})
+        request.user = self.actor
+        rows = point_list_payload(request)['items']
+        self.assertEqual(len(rows), 500)
+        items = [dict(id=row['id'], revision=row['revision'], finding=0) for row in rows]
+        with self.assertRaises(Problem):
+            change_findings(self.actor, items + self.items[:1], [2], 'Uji', False)
+        change_findings(self.actor, items, [2], 'Uji', False)
+        self.assertEqual(Finding.objects.count(), 500)
+        self.assertEqual(AuditEvent.objects.filter(action='finding.opened').count(), 500)
+        self.actor.role = 'editor'
+        with self.assertRaises(Problem):
+            point_list_payload(request)

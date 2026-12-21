@@ -185,10 +185,17 @@ def point_list_payload(request):
         page = max(1, int(request.GET.get('page', 1)))
     except ValueError:
         raise Problem('Nomor halaman tidak valid.')
+    # Physical stages come from ESDM Cloud in the browser. Return the matching
+    # candidates together so that stage filtering precedes pagination.
+    finding_list = request.GET.get('finding_list') == '1'
+    if finding_list:
+        permission(request.user, 'publish')
     total = rows.count()
-    pages = max(1, (total + 49) // 50)
+    pages = 1 if finding_list else max(1, (total + 49) // 50)
     page = min(page, pages)
-    rows = rows.annotate(drafts=Count('draft', filter=Q(draft__status='pending'))).order_by(Lower('nomor'), 'nomor')[(page-1)*50:page*50]
+    rows = rows.annotate(drafts=Count('draft', filter=Q(draft__status='pending'))).order_by(Lower('nomor'), 'nomor')
+    if not finding_list:
+        rows = rows[(page-1)*50:page*50]
     summary = point_summary(request)
     pending_drafts = Draft.objects.filter(status='pending').count()
     missing_photo = sum(

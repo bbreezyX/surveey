@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest';
-import { recognized, recap } from '../admin/src/findings';
+import { emptyState } from '../admin/src/api';
+import { toListPoint } from '../admin/src/list-points';
+import { toggleBatchGroup } from '../admin/src/batch-archive';
+import { recognized, recap, FINDING_LIMIT, matchingFindings } from '../admin/src/findings';
 
 test('the earliest finding holds all subsequent work without granting unbuilt stages', () => {
   expect(recognized(4, [3, 2])).toBe(1);
@@ -19,4 +22,26 @@ test('each point counts once, including points without a progress record', () =>
     [2, 0, 2], [2, 1, 1], [2, 1, 1], [1, 1, 0],
   ]);
   expect(recap(units, progress, {}).rows[3].accepted).toBe(1);
+});
+
+test('Cor selects the exact physical stage across pages and excludes active findings and reserves', () => {
+  const rows = Array.from({length: 125}, (_, i) => {
+    const id = 'KERINCI-SIULAK-UJI-' + String(i + 1).padStart(3, '0');
+    return { id, revision: 1, drafts: 0, state: { ...emptyState(), nomor: id } };
+  });
+  const stages = new Map(rows.map(row => [row.id, 2]));
+  stages.set(rows[0].id, 4);
+  stages.delete(rows[1].id);
+  rows[2].state.status = 'Cadangan';
+  rows[3].state.archived = true;
+  const active = { [rows[4].id]: { id: 1, stages: [1], reason: 'Uji' } };
+  const cor = matchingFindings(rows, active, false, stages, '2');
+  expect(cor).toEqual(rows.slice(5));
+  expect(matchingFindings(rows, active, true, stages, '2')).toEqual([rows[4]]);
+  expect(matchingFindings(rows, active, false, stages, '')).toEqual([rows[0], ...cor]);
+  stages.set(rows[0].id, 0);
+  stages.delete(rows[4].id);
+  expect(matchingFindings(rows, active, false, stages, '')).toEqual(cor);
+  expect(matchingFindings(rows, active, true, stages, '')).toEqual([rows[4]]);
+  expect(toggleBatchGroup(new Map(), cor.map(toListPoint), false, FINDING_LIMIT).next.size).toBe(120);
 });

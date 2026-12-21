@@ -1,5 +1,15 @@
+import type { PointRow } from './api';
 export { recognized } from '../../src/shared/survey/progress';
 import { recognized, BUILD_STAGES, type SurveyProgress } from '../../src/shared/survey/progress';
+
+export const FINDING_LIMIT = 500;
+export const PROGRESS_FILTERS = [
+  { value: '', label: 'Semua progres fisik' },
+  { value: '1', label: 'Galian selesai' },
+  { value: '2', label: 'Cor selesai' },
+  { value: '3', label: 'Tiang selesai' },
+  { value: '4', label: 'Terpasang' },
+];
 
 export interface Finding { id: number; stages: number[]; reason: string }
 export type Findings = Record<string, Finding>;
@@ -19,4 +29,16 @@ export function recap(units: Unit[], progress: SurveyProgress, findings: Finding
     }
   }
   return { rows, flagged, total: units.length };
+}
+
+/** Match the latest physical stage, before applying the hold or paginating. */
+export function matchingFindings(candidates: PointRow[], findings: Findings, resolving: boolean,
+  progress: SurveyProgress, progressFilter: string) {
+  return candidates.filter(row => {
+    if (resolving !== !!findings[row.id]) return false;
+    if (!resolving && (row.state.archived || row.state.status === 'Cadangan')) return false;
+    const physical = progress.get(row.state.nomor) ?? 0;
+    if (!resolving && physical === 0) return false;
+    return !progressFilter || physical === Number(progressFilter);
+  });
 }

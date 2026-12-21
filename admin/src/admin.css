@@ -747,3 +747,6 @@ a.btn-ghost { display: inline-flex; align-items: center; text-decoration: none; 
 .wing-l .finding-link { display: flex; align-items: center; gap: 8px; margin: 0 16px 10px; padding: 10px 13px; color: #962e16; border-color: #efb9a7; background: #fff3ed; font-size: 14px; }
 .finding-link b { margin-left: auto; font-size: 12px; }
 .wing-l .finding-link:hover { background: #ffe7da; }
+.wing-l .all-matches { margin: 0 16px 8px; color: var(--blue-deep); border-color: var(--blue); background: var(--blue-tint); }
+.wing-l .all-matches:hover { background: #daeefe; }
+.progress-unavailable { padding: 8px 0; color: var(--muted); font-size: 13px; }

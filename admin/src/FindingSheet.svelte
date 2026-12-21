@@ -2,7 +2,7 @@
   import type { PointRow } from './api';
   import { BUILD_STAGES, type SurveyProgress } from '../../src/shared/survey/progress';
   import type { BatchArchiveItem } from './batch-archive';
-  import { recognized, type Findings } from './findings';
+  import { FINDING_LIMIT, recognized, type Findings } from './findings';
 
   let { items, points, findings, busy, error, resolve, progress, ready, limitHit, onClose, onList, onSwitch, onRemove, onSubmit }: {
     items: BatchArchiveItem[]; points: PointRow[]; findings: Findings; busy: boolean; error: string; resolve: boolean;
@@ -30,7 +30,7 @@
 </script>
 
 <div class="edit-head">
-  <div class="edit-title"><h2>Temuan pekerjaan</h2><p class="edit-id">Khusus Admin Survey · Maksimal 100 titik sekali simpan</p></div>
+  <div class="edit-title"><h2>Temuan pekerjaan</h2><p class="edit-id">Khusus Admin Survey · Maksimal {FINDING_LIMIT} titik sekali simpan</p></div>
   <button type="button" class="btn-ghost" disabled={busy} onclick={onClose}>Tutup</button>
 </div>
 {#if error}<p class="notice-error edit-notice" role="alert">{error}</p>{/if}
@@ -40,7 +40,7 @@
       <button type="button" aria-pressed={!resolve} disabled={busy || items.length > 0} onclick={() => resolve && onSwitch()}>Tandai temuan</button>
       <button type="button" aria-pressed={resolve} disabled={busy || items.length > 0} onclick={() => !resolve && onSwitch()}>Temuan aktif ({count})</button>
     </div>
-    {#if !resolve}
+    {#if !resolve && items.length}
       <fieldset disabled={busy}>
         <legend>Tahap yang tidak sesuai</legend>
         <div class="choices">
@@ -54,7 +54,7 @@
           {/each}
         </div>
       </fieldset>
-    {:else}
+    {:else if resolve}
       <p class="hint">Pilih titik yang perbaikannya sudah diverifikasi. Semua tahap yang ditahan di titik tersebut akan dihitung kembali sesuai progres fisik.</p>
     {/if}
     {#if items.length}
@@ -63,7 +63,7 @@
       </label>
     {/if}
     <div class="selection"><b>{items.length} titik dipilih</b><button type="button" class="text-action pick" onclick={onList}>Pilih titik</button></div>
-    {#if limitHit}<p role="alert">Batas 100 titik tercapai. Periksa pilihan sebelum menyimpan.</p>{/if}
+    {#if limitHit}<p role="alert">Batas {FINDING_LIMIT} titik tercapai. Periksa pilihan sebelum menyimpan.</p>{/if}
     {#each items as item (item.id)}
       {@const physical = progress.get(item.nomor) ?? 0}
       {@const accepted = recognized(physical, resolve ? findings[item.id]?.stages ?? [] : stages)}
@@ -84,7 +84,7 @@
           </details>
         {/each}
       {:else}
-      <p class="hint">{resolve && !count ? 'Belum ada temuan aktif.' : 'Pilih titik satu per satu, satu desa, atau satu halaman dari daftar.'}</p>
+      <p class="hint">{resolve && !count ? 'Belum ada temuan aktif.' : 'Pilih progres fisik dan kabupaten, lalu klik Pilih semua hasil. Hanya titik yang sudah punya progres dan belum memiliki temuan aktif yang ditampilkan.'}</p>
       {/if}
     {/each}
   </div>
