@@ -341,9 +341,9 @@ tbody th { width: 1%; overflow-wrap: normal; }
 .desa-tidy__note { flex: 1 0 100%; margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.35; }
 .desa-tidy .btn-primary { min-height: 36px; padding: 0 14px; font-size: 13.5px; }
 .atlas-desa__note { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.35; text-wrap: pretty; }
-.atlas-units { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 4px 10px; margin-top: 10px; }
+.atlas-units { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr)); gap: 4px 10px; margin-top: 10px; }
 .atlas-pt {
-  display: flex; align-items: center; gap: 9px; min-width: 0; margin: 0; padding: 3px;
+  display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; padding: 6px;
   border: 0; border-radius: 10px; background: none; text-align: left;
   transition: background-color var(--dur);
 }
@@ -386,8 +386,9 @@ tbody th { width: 1%; overflow-wrap: normal; }
 .atlas-pt.is-batch-disabled { opacity: 0.45; cursor: not-allowed; }
 .atlas-pt.is-batch-disabled:hover { background: none; }
 .atlas-pt.is-batch-disabled:hover .atlas-unit { border-color: var(--atlas-edge); background: var(--frost); }
+/* Keep the check inside the same 46px badge so selecting never shifts the coordinates. */
 .atlas-unit.is-batch-selected {
-  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px; padding-inline: 2px;
   border-color: var(--danger); background: var(--danger); color: #fff; text-shadow: none;
 }
 .atlas-pt:hover .atlas-unit.is-batch-selected { border-color: #701717; background: #701717; color: #fff; }
