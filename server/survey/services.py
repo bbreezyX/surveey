@@ -554,3 +554,39 @@ def revoke_photo(actor, photo_id, reason):
     if any(not point.archived for point in affected) and active.publication_id:
         build_publication(actor, active, point_reason)
     return len(affected)
+
+
+@transaction.atomic
+def change_findings(actor, items, stages, reason, resolve):
+    from .models import Finding
+
+    permission(actor, 'publish')
+    note = text(reason, 'Catatan', 1500, required=True)
+    if type(resolve) is not bool or not isinstance(items, list) or not 1 <= len(items) <= 100:
+        raise Problem('Pilih 1–100 titik.')
+    if (not isinstance(stages, list) or any(type(s) is not int or s not in range(1, 5) for s in stages)
+            or len(set(stages)) != len(stages) or bool(stages) == resolve):
+        raise Problem('Tahap temuan tidak valid.')
+    selected = {}
+    for item in items:
+        if not isinstance(item, dict) or type(item.get('revision')) is not int or type(item.get('finding')) is not int:
+            raise Problem('Pilihan titik tidak valid.')
+        selected[identifier(item.get('id'))] = item
+    points = list(Point.objects.select_for_update().filter(pk__in=selected.keys()).order_by('pk'))
+    if len(points) != len(items):
+        raise Problem('Ada titik ganda atau tidak ditemukan.')
+    for point in points:
+        item = selected[str(point.pk)]
+        current = Finding.objects.filter(point=point).first()
+        if (point.revision != item['revision'] or bool(current) != resolve
+                or item['finding'] != (current.pk if current else 0)
+                or (not resolve and (point.archived or point.state.get('status') == 'Cadangan'))):
+            raise Problem('Status titik atau temuan berubah. Muat ulang dan periksa pilihan.', 409)
+        if current:
+            audit(actor, 'finding.resolved', point.pk, before={'nomor': point.nomor,
+                'stages': current.stages, 'reason': current.reason}, reason=note)
+            current.delete()
+        else:
+            Finding.objects.create(point=point, stages=sorted(stages), reason=note)
+            audit(actor, 'finding.opened', point.pk, after={'nomor': point.nomor,
+                'stages': sorted(stages)}, reason=note)

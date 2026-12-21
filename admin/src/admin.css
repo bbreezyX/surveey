@@ -733,3 +733,6 @@ a.btn-ghost { display: inline-flex; align-items: center; text-decoration: none; 
   .tabs button { padding-left: 8px; padding-right: 8px; }
   .sheet-head { padding: 12px 12px 0 14px; }
 }
+
+.list-overview__flag.finding-link, .atlas-pt__stage.finding-label { background: #fff0e7; color: #9b3515; }
+.atlas-pt__stage.finding-label { padding: 3px 7px; white-space: normal; text-align: left; }

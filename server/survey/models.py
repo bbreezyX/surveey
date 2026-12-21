@@ -96,3 +96,11 @@ class RateBucket(models.Model):
     key = models.CharField(max_length=64, primary_key=True)
     window_start = models.DateTimeField()
     count = models.PositiveIntegerField(default=0)
+
+
+class Finding(models.Model):
+    """Active admin-only hold. Closed findings remain in AuditEvent."""
+    point = models.OneToOneField(Point, on_delete=models.PROTECT)
+    stages = models.JSONField()
+    reason = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)

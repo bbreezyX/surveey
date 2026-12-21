@@ -21,7 +21,7 @@ from django.views.decorators.http import require_http_methods
 from delivery import storage
 from delivery.models import ActivePublication, Publication, PublishedMedia
 from .domain import Problem, text, identifier, counts, nomor_gaps, nomor_prefix, parse_coordinate_query, matches_search_query
-from .models import Account, Point, Draft, Revision, Observation, ObservationEvidence, Photo, AuditEvent
+from .models import Account, Point, Draft, Revision, Observation, ObservationEvidence, Photo, AuditEvent, Finding
 from .security import permission, establish, throttle
 from .media import store_photo, MAX_BYTES
 from .login_assets import login_assets
@@ -154,6 +154,8 @@ def filtered_points(request, *, for_export=False):
     # The official allocation: what the overview counts and what the Excel export holds.
     if for_export or status == 'resmi':
         return rows.filter(archived=False).exclude(state__status='Cadangan')
+    if status == 'temuan':
+        return rows.filter(finding__isnull=False)
     if status == 'pasti':
         return rows.filter(archived=False, state__status='', state__duplikat=False)
     if status == 'drafts':
@@ -195,6 +197,10 @@ def point_list_payload(request):
     )
     return {'items': [{'id': str(p.pk), 'revision': p.revision, 'state': p.state, 'drafts': p.drafts} for p in rows],
         'total': total, 'page': page, 'pages': pages, 'counts': counts(p['state'] for p in summary),
+        'units': [{'id': str(p['id']), 'nomor': p['nomor']} for p in summary
+                  if not p['archived'] and p['state'].get('status') != 'Cadangan'],
+        'findings': {str(f.point_id): {'id': f.pk, 'stages': f.stages, 'reason': f.reason}
+                     for f in Finding.objects.all()},
         'pending_drafts': pending_drafts, 'missing_photo': missing_photo,
         'gaps': nomor_gaps(p['nomor'] for p in summary if not p['archived'])}
 
@@ -605,3 +611,10 @@ def asset(request, filename):
     if not path.is_file():
         return HttpResponse(status=404)
     return FileResponse(path.open('rb'), content_type=mimetypes.guess_type(path.name)[0] or 'application/octet-stream')
+
+
+@api(['POST'])
+def findings(request):
+    data = body(request, ['items', 'stages', 'reason', 'resolve'])
+    services.change_findings(request.user, **data)
+    return response({'changed': len(data['items'])})

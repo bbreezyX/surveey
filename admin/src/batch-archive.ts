@@ -45,9 +45,10 @@ export function batchItemState(item: BatchArchiveItem): PointState {
 export function toggleBatchPoint(
   selected: ReadonlyMap<string, BatchArchiveItem>,
   point: ListPoint,
+  includeArchived = false,
 ): { next: Map<string, BatchArchiveItem>; limited: boolean } {
   const next = new Map(selected);
-  if (point.archived) return { next, limited: false };
+  if (point.archived && !includeArchived) return { next, limited: false };
   if (next.has(point.id)) {
     next.delete(point.id);
     return { next, limited: false };
@@ -62,8 +63,9 @@ export function toggleBatchPoint(
 export function toggleBatchGroup(
   selected: ReadonlyMap<string, BatchArchiveItem>,
   points: readonly ListPoint[],
+  includeArchived = false,
 ): { next: Map<string, BatchArchiveItem>; limited: boolean } {
-  const selectable = points.filter(point => !point.archived);
+  const selectable = points.filter(point => includeArchived || !point.archived);
   const next = new Map(selected);
   if (!selectable.length) return { next, limited: false };
   const allSelected = selectable.every(point => next.has(point.id));
