@@ -61,10 +61,12 @@ export function pendingLabel(stages: readonly number[]): string {
 // the admin's (raw SVG).
 export const PENDING_CLOCK_SVG = '<svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 4.2V7l1.9 1.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // A crew back from esdm.cloud/lapangan names the stage it reported; the address alone proves nothing, so the
-// tick is drawn only once the feed holds that report: waiting for review, or already accepted.
+// tick is drawn only once the feed holds that report: waiting for review, or already accepted. A waiting report
+// comes first, because a stage can be reported again after it was accepted. Under an open Temuan the old
+// acceptance says nothing about the new photos, so without a waiting report the answer is still unknown.
 export type ReportReceipt = 'pending' | 'accepted';
-export function reportReceipt(stage: number, accepted: number, pending: readonly number[] | undefined): ReportReceipt | null {
-  return accepted >= stage ? 'accepted' : pending?.includes(stage) ? 'pending' : null;
+export function reportReceipt(stage: number, accepted: number, pending: readonly number[] | undefined, findings: readonly number[] = []): ReportReceipt | null {
+  return pending?.includes(stage) ? 'pending' : accepted >= stage && !findings.includes(stage) ? 'accepted' : null;
 }
 // The stages run in order, so the badge counts rather than colour-codes: a blue pie fills a quarter per
 // finished stage (Galian, Cor, Tiang) and reads without the legend or telling hues apart, which a 14px

@@ -51,7 +51,7 @@
   // This phone's last report, once the feed holds it (waiting or accepted), as the popup's tick waits too.
   const mine = $derived.by(() => {
     const report = state.lastReport, point = report && points.find(item => item.nomor === report.nomor);
-    const receipt = report && point ? reportReceipt(report.stage, state.physical?.get(report.nomor) ?? 0, state.pending?.get(report.nomor)) : null;
+    const receipt = report && point ? reportReceipt(report.stage, state.physical?.get(report.nomor) ?? 0, state.pending?.get(report.nomor), point.findings) : null;
     return report && point && receipt ? { point, stage: report.stage, receipt } : null;
   });
   const heads = (items: SurveyPoint[]) => desaGroups(items).map(group => {

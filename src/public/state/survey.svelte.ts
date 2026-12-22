@@ -55,7 +55,7 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
   let progressFailed = $state(false);
   // The stage a crew says it just reported on esdm.cloud/lapangan (?lapor=), for the point it came back to.
   let reported = $state.raw<{ nomor: string; stage: number } | null>(null);
-  const receipt = $derived(reported && physical ? reportReceipt(reported.stage, physical.get(reported.nomor) ?? 0, pending?.get(reported.nomor)) : null);
+  const receipt = $derived(reported && physical ? reportReceipt(reported.stage, physical.get(reported.nomor) ?? 0, pending?.get(reported.nomor), dataset.points.find(point => point.nomor === reported!.nomor)?.findings) : null);
   // The sidebar's two views: "sebaran" is the atlas and list, "progres" counts build stages and turns a
   // kabupaten into a work list; every visit starts on "sebaran". lastReport: the last report this phone sent, kept
   // past the card that confirmed it.

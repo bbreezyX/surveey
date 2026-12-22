@@ -52,6 +52,11 @@ describe('progress report link', () => {
     expect(reportReceipt(1, 3, [4])).toBe('accepted');
     expect(reportReceipt(2, 1, [3])).toBeNull();
     expect(reportReceipt(1, 0, undefined)).toBeNull();
+    // New photos of an accepted stage wait for review; under a Temuan the old acceptance never stands for them.
+    expect(reportReceipt(2, 2, [2])).toBe('pending');
+    expect(reportReceipt(2, 2, [2], [2])).toBe('pending');
+    expect(reportReceipt(2, 2, undefined, [2])).toBeNull();
+    expect(reportReceipt(1, 2, undefined, [2])).toBe('accepted');
   });
 });
 describe('build progress from esdm.cloud', () => {

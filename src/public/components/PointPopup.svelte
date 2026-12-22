@@ -22,7 +22,9 @@
   const affected = $derived(names.format(BUILD_STAGES.filter((_, i) => findings.includes(i + 1))));
   const blocked = $derived(names.format(BUILD_STAGES.filter((_, i) => i + 1 > first && !findings.includes(i + 1))));
   const installed = $derived(stage !== null && stageDone(stage));
-  const openPending = $derived(stage !== null ? openPendingStages(stage, pending) : []);
+  // Under a Temuan the flagged stages were accepted once, so new photos of them wait from the counted stage on.
+  const openPending = $derived(stage !== null ? openPendingStages(findings.length ? countedStage : stage, pending) : []);
+  const openIssue = $derived(!!point.repair || findings.length > 0);
   const photo = $derived(legacyPhotoUrl(point.photo));
   const kind = $derived(point.belum ? 'belum' : point.duplikat ? 'duplikat' : point.cadangan ? 'cadangan' : null);
   const sharedCoordinateCount = $derived(points.filter(p => p.latNum.toFixed(6) === point.latNum.toFixed(6) && p.lonNum.toFixed(6) === point.lonNum.toFixed(6)).length);
@@ -95,14 +97,15 @@
     {/if}
     <div class="feature-popup__rule"></div>
   </div>
-  <!-- Wait for progress before offering a report. Submitted repair evidence leaves only directions. -->
+  <!-- Wait for progress before offering a report. Submitted repair evidence leaves only directions,
+       unless admin still has a Temuan or Perlu Perbaikan open: then the crew can send evidence again. -->
   <div class="feature-popup__actions">
     {#if !point.belum}<a class="feature-popup__route" href={googleMapsUrl(point)} target="_blank" rel="noopener noreferrer" title="Buka titik ini di Google Maps; rute bisa dimulai dari sana"><span class="feature-popup__route-icon"><Icon name="route" size={18}/></span><span class="feature-popup__route-text"><strong>Google Maps</strong></span><span class="feature-popup__route-ext"><Icon name="external" size={12}/></span></a>{/if}
-    {#if !finishing && installed}
-      <a class="feature-popup__report feature-popup__repair" href={finishingReportUrl(point.nomor)} title="Kirim foto hasil finishing" aria-label={`Tindak Lanjut titik ${point.display.code}`}>
-        <Icon name="camera" size={16}/><span>Tindak Lanjut</span>
+    {#if installed && (!finishing || openIssue)}
+      <a class="feature-popup__report feature-popup__repair" href={finishingReportUrl(point.nomor)} title="Kirim foto hasil finishing" aria-label={`${finishing ? 'Lapor Lagi' : 'Tindak Lanjut'} titik ${point.display.code}`}>
+        <Icon name="camera" size={16}/><span>{finishing ? 'Lapor Lagi' : 'Tindak Lanjut'}</span>
       </a>
-    {:else if !finishing && (stage !== null || progressFailed)}
+    {:else if (!finishing || openIssue) && !installed && (stage !== null || progressFailed)}
       <a class="feature-popup__report" href={progressReportUrl(point.nomor)} title="Lapor progres galian, cor, tiang, atau lampu untuk titik ini" aria-label="Lapor progres titik ini"><Icon name="camera" size={16}/><span>Lapor</span></a>
     {/if}
   </div>

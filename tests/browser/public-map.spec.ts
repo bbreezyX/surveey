@@ -720,6 +720,23 @@ test('only Google Maps fills the action row after Tindak Lanjut is submitted', a
   })).toBeLessThanOrEqual(1);
 });
 
+for (const issue of [{ PerluPerbaikan: 'Lampu mati' }, { TahapTemuan: [2, 3, 4] }]) test(`Lapor Lagi stays after Tindak Lanjut while ${Object.keys(issue)[0]} is open`, async ({ page }) => {
+  const nomor = 'KOTA JAMBI-ALAM BARAJO-BAGAN PETE-001';
+  await page.route('**/data/points.geojson*', async route => {
+    const response = await route.fetch(), data = await response.json();
+    Object.assign(data.features.find((feature: { properties: { Nomor: string } }) => feature.properties.Nomor === nomor).properties, issue);
+    await route.fulfill({ response, json: data });
+  });
+  await page.route('**/api/public/survey-progress*', route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' }, json: { stages: { [nomor]: 4 }, finishing: [nomor], pending: { [nomor]: [2] } },
+  }));
+  await page.goto('/?nomor=' + encodeURIComponent(nomor));
+  await expect(page.locator('#popup .reported-repair')).toHaveText('Perbaikan Dilaporkan');
+  const link = page.getByRole('link', { name: /Lapor Lagi titik/ });
+  await expect(link).toHaveAttribute('href', 'https://www.esdm.cloud/lapangan/finishing?nomor=' + encodeURIComponent(nomor));
+  await expect(page.locator('#popup .feature-popup__pending')).toHaveCount('TahapTemuan' in issue ? 1 : 0);
+});
+
 test('reported repairs filter follows the map into a region, opens the point and resets', async ({ page }) => {
   const nomor = 'TANJUNG JABUNG TIMUR-KUALA JAMBI-TELUK MAJELIS-004';
   const other = 'KOTA JAMBI-ALAM BARAJO-BAGAN PETE-001';
