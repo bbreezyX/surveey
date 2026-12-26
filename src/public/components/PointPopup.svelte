@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { FINISHING_ICON, REPAIR_ICON } from '../../shared/survey/repair';
+  import { FINISHING_ICON } from '../../shared/survey/repair';
   import type { SurveyPoint, SurveyDataset } from '../../shared/survey/types';
   import { legacyPhotoUrl } from '../../shared/survey/media';
   import { googleMapsUrl } from '../../shared/survey/coordinates';
   import { finishingReportUrl, progressReportUrl } from '../../shared/survey/report';
-  import { recognized, BUILD_STAGES, PENDING_CLOCK_SVG, lampAwaitsNight, openPendingStages, pendingSummary, stageDone, stageSummary, type ReportReceipt } from '../../shared/survey/progress';
+  import { recognized, BUILD_STAGES, PENDING_CLOCK_SVG, lampAwaitsNight, openPendingStages, pendingSummary, stageDone, type ReportReceipt } from '../../shared/survey/progress';
   import { STATUS_LABEL } from '../../shared/survey/status';
   import { regionKey } from '../data/regions';
   import Shape from './Shape.svelte';
@@ -14,17 +14,35 @@
   // reported: the stage a crew just sent from esdm.cloud/lapangan, set only once the feed holds that report.
   // points: the state's points, not dataset.points, so the inset's dots drop a verification mark the pins dropped.
   let { point, points, dataset, progressFailed = false, stage = null, pending = null, reported = null }: { progressFailed?: boolean; point: SurveyPoint; points: readonly SurveyPoint[]; dataset: SurveyDataset; stage?: number | null; pending?: readonly number[] | null; reported?: { stage: number; receipt: ReportReceipt } | null } = $props();
+  // Tick, exclamation and pause: status never rests on colour alone.
+  const STEP_MARK: Record<string, string> = { done: 'M3 7.4 5.8 10 11 4.4', fix: 'M7 2.6v5M7 11.2v.1', held: 'M5 4v6M9 4v6' };
   const finishing = $derived(point.finishingReported);
   const findings = $derived(point.findings ?? []);
   const countedStage = $derived(stage === null ? 0 : recognized(stage, findings, !!point.repair));
-  const first = $derived(Math.min(...findings));
   const names = new Intl.ListFormat('id', { type: 'conjunction' });
-  const affected = $derived(names.format(BUILD_STAGES.filter((_, i) => findings.includes(i + 1))));
-  const blocked = $derived(names.format(BUILD_STAGES.filter((_, i) => i + 1 > first && !findings.includes(i + 1))));
   const installed = $derived(stage !== null && stageDone(stage));
   // Under a Temuan the flagged stages were accepted once, so new photos of them wait from the counted stage on.
   const openPending = $derived(stage !== null ? openPendingStages(findings.length ? countedStage : stage, pending) : []);
   const openIssue = $derived(!!point.repair || findings.length > 0);
+  // One bar for every unit, with or without a Temuan, so the same colour and word mean the same thing everywhere.
+  // "Ditahan" is only for a stage already built above a flagged one: 66 units used to read "Ditahan" on a Tiang
+  // and Lampu nobody had built yet. Perlu Perbaikan takes Lampu out of the count whatever is broken, so Lampu is
+  // flagged only when the lamp itself is the fault; a broken Tiang or battery merely holds it.
+  const lampRepair = $derived(!!point.repair?.startsWith('Lampu'));
+  const steps = $derived(BUILD_STAGES.map((name, index) => {
+    const number = index + 1;
+    if (findings.includes(number) || (lampRepair && number === BUILD_STAGES.length)) return { name, kind: 'fix', status: 'perlu diperbaiki' };
+    if (stage === null) return { name, kind: 'todo', status: '' };
+    if (index < countedStage) return { name, kind: 'done', status: 'selesai' };
+    if (index < stage) return { name, kind: 'held', status: 'ditahan' };
+    if (openPending.includes(number)) return { name, kind: 'pending', status: 'menunggu diperiksa' };
+    if (index === stage && lampAwaitsNight(stage) && !findings.length) return { name, kind: 'partial', status: 'terpasang, menunggu foto malam' };
+    return { name, kind: 'todo', status: 'belum' };
+  }));
+  const heldNames = $derived(steps.filter(step => step.kind === 'held').map(step => step.name));
+  const flaggedNames = $derived(names.format(BUILD_STAGES.filter((_, index) => findings.includes(index + 1))));
+  const complete = $derived(stage !== null && stageDone(countedStage));
+  const headline = $derived(findings.length ? `Perbaiki ${flaggedNames}` : point.repair ? point.repair === 'Lainnya' ? 'Perlu perbaikan' : `Perbaiki: ${point.repair}` : complete ? 'Terpasang' : stage ? `${BUILD_STAGES[stage - 1]} selesai` : 'Belum dimulai');
   const photo = $derived(legacyPhotoUrl(point.photo));
   const kind = $derived(point.belum ? 'belum' : point.duplikat ? 'duplikat' : point.cadangan ? 'cadangan' : null);
   const sharedCoordinateCount = $derived(points.filter(p => p.latNum.toFixed(6) === point.latNum.toFixed(6) && p.lonNum.toFixed(6) === point.lonNum.toFixed(6)).length);
@@ -52,50 +70,28 @@
     <!-- Code and region read as one line; the coordinate moves out of the meta list into a compact badge that wraps under them when the region name is long. -->
     <p class="feature-popup__eyebrow"><span class="feature-popup__id">Titik {point.display.code} · {point.kabupaten}</span><span class="feature-popup__coord" title={point.belum ? 'Koordinat Perkiraan' : 'Koordinat'}>{#if point.belum}<span aria-hidden="true">≈ </span><span class="visually-hidden">Koordinat Perkiraan </span>{:else}<span class="visually-hidden">Koordinat </span>{/if}{point.koordinat}</span></p>
     <h3 class="feature-popup__title">{point.display.primary}</h3>
-    {#if finishing}
-      <p class="reported-repair">{@html FINISHING_ICON}Perbaikan Dilaporkan</p>
-    {/if}
     <dl class="feature-popup__meta">
       {#each [{ label: 'Alamat', value: point.alamat }, { label: 'Dokumentasi', value: point.tanggal }, { label: 'Keterangan', value: point.display.showsKeterangan ? '' : point.keterangan }] as row (row.label)}
         {#if row.value}<div class="feature-popup__meta-row"><div class="meta-icon" aria-hidden="true"><Icon name={row.label === 'Alamat' ? 'location' : row.label.startsWith('Koordinat') ? 'coordinate' : row.label === 'Dokumentasi' ? 'calendar' : 'info'} size={16}/></div><div><dt>{row.label}</dt><dd>{row.value}</dd></div></div>{/if}
       {/each}
     </dl>
-    {#if point.repair}
-      <div class="repair-box">{@html REPAIR_ICON}<div><b>Perlu Perbaikan</b><span>{point.repair} · Lampu ditahan</span></div></div>
-    {/if}
-    {#if findings.length}
-      <section class="finding">
-        <h4><span aria-hidden="true">!</span>{affected} perlu diperbaiki</h4>
-        {#if blocked}<p>{blocked} ikut ditahan sampai perbaikan diverifikasi.</p>{/if}
-        <!-- The same way to the point's reports on esdm.cloud as the plain progress block below: a Temuan is when a reader most wants the evidence. -->
-        <a class="feature-popup__progress" href={progressReportUrl(point.nomor)} target="_blank" rel="noopener" title="Buka riwayat tahap titik ini di esdm.cloud">
-        <div class="numbers">{#if stage !== null}Progres fisik <b>{stage}/4</b><span></span>Progres <b>{countedStage}/4</b>{:else}{progressFailed ? 'Progres fisik belum tersedia.' : 'Memuat progres fisik…'}{/if}<span class="feature-popup__progress-go" aria-hidden="true"></span></div>
-        <ol>
-          {#each BUILD_STAGES as name, i}
-            {@const flagged = findings.includes(i + 1)}
-            {@const counted = i + 1 < first && stage !== null && stage > i}
-            <li class:flagged class:counted>
-              <strong>{name}</strong>
-              {flagged ? 'Perbaiki' : counted ? 'Dihitung' : i + 1 > first ? 'Ditahan' : stage === null ? '—' : 'Belum'}
-            </li>
-          {/each}
-        </ol>
-        </a>
-        {#if openPending.length}<p class="feature-popup__pending">{@html PENDING_CLOCK_SVG}{pendingSummary(openPending)}</p>{/if}
-      </section>
-    {:else if stage !== null}
+    {#if stage !== null || openIssue}
       <!-- The whole block opens the point on esdm.cloud/lapangan, which lists its stages and every report
-           behind them, so a reader who wonders "since when?" reaches the evidence in one tap. -->
-      <a class="feature-popup__progress" class:is-started={stage > 0} class:is-complete={installed && !point.repair} href={progressReportUrl(point.nomor)} target="_blank" rel="noopener" title="Buka riwayat tahap titik ini di esdm.cloud">
-        <p class="feature-popup__progress-head"><span>Progres Pembangunan</span><strong>{point.repair ? 'Perbaikan' : stageSummary(stage)}<span class="feature-popup__progress-count" aria-hidden="true">{Math.min(countedStage, BUILD_STAGES.length)}/{BUILD_STAGES.length}</span><span class="feature-popup__progress-go" aria-hidden="true"></span></strong></p>
-        <!-- One bar segment per stage with its name beneath: the fill reads at a glance, the label says which step it is. -->
+           behind them, so a reader who wonders "since when?" reaches the evidence in one tap. One number only:
+           "Progres fisik 4/4" beside "Progres 1/4" read as a contradiction. A flagged or held cell already
+           says the stage was built. -->
+      <a class="feature-popup__progress" class:is-complete={complete} class:has-issue={openIssue} href={progressReportUrl(point.nomor)} target="_blank" rel="noopener" title="Buka riwayat tahap titik ini di esdm.cloud">
+        <p class="feature-popup__progress-head"><strong>{headline}</strong>{#if stage !== null}<span class="feature-popup__progress-count" aria-hidden="true">{countedStage}/{BUILD_STAGES.length}</span><span class="visually-hidden">, {countedStage} dari {BUILD_STAGES.length} tahap selesai</span>{/if}<span class="feature-popup__progress-go" aria-hidden="true"></span></p>
         <ol class="feature-popup__stages">
-          {#each BUILD_STAGES as name, index (name)}
-            {@const waiting = openPending.includes(index + 1)}
-            <li class:is-done={index < countedStage} class:is-pending={waiting} class:is-next={index === stage && !waiting} class:is-partial={index === stage && lampAwaitsNight(stage) && !waiting}>{name}<span class="visually-hidden">{index < countedStage ? ' selesai' : point.repair && index === 3 ? ' ditahan' : waiting ? ' menunggu diperiksa' : index === stage && lampAwaitsNight(stage) ? ' terpasang, menunggu foto malam' : ' belum'}</span></li>
+          {#each steps as step (step.name)}
+            <li class={`is-${step.kind}`}>{#if STEP_MARK[step.kind]}<svg viewBox="0 0 14 14" aria-hidden="true"><path d={STEP_MARK[step.kind]}/></svg>{:else if step.kind === 'pending'}{@html PENDING_CLOCK_SVG}{/if}{step.name}<span class="visually-hidden">{` ${step.status}`}</span></li>
           {/each}
         </ol>
-        {#if openPending.length}<p class="feature-popup__pending">{@html PENDING_CLOCK_SVG}<span>{pendingSummary(openPending)}</span></p>{/if}
+        {#if stage === null}<p class="feature-popup__progress-note">{progressFailed ? 'Progres belum tersedia.' : 'Memuat progres…'}</p>{/if}
+        {#if findings.length && point.repair}<p class="feature-popup__progress-note">Perlu perbaikan: {point.repair}</p>{/if}
+        {#if heldNames.length}<p class="feature-popup__progress-note">{names.format(heldNames)} ditahan sampai {findings.length ? `${flaggedNames} diperbaiki` : 'perbaikan selesai'}</p>{/if}
+        {#if openPending.length}<p class="feature-popup__progress-note feature-popup__pending">{@html PENDING_CLOCK_SVG}<span>{pendingSummary(openPending)}</span></p>{/if}
+        {#if finishing}<p class="feature-popup__progress-note reported-repair">{@html FINISHING_ICON}Perbaikan sudah dilaporkan</p>{/if}
       </a>
     {/if}
     <div class="feature-popup__rule"></div>
@@ -113,28 +109,3 @@
     {/if}
   </div>
 </div>
-
-<style>
-.reported-repair {
-  display: flex; align-items: center; gap: 5px; width: fit-content;
-  margin: 8px 0 0; padding: 4px 10px 4px 5px; border-radius: 999px;
-  background: #e2f2ff; color: #07528a; font-size: 13px; font-weight: 700;
-}
-.reported-repair :global(svg) { width: 20px; height: 20px; }
-
-.finding { margin-top: 14px; font-size: 13px; line-height: 1.45; color:#314559; }
-.finding h4 { display:flex; align-items:center; gap:7px; color:#ad2328; font-size:16px; line-height:1.3; font-weight:750; margin:0 0 10px; }
-.finding h4 span { border-radius:50%; background:#c12529; text-align:center; color:white; flex:none; width:18px; line-height:18px; font-size:14px; }
-.finding p { margin:-5px 0 11px; }
-.numbers { display:flex; gap:6px; align-items:center; font-size:14px; }
-.numbers span { flex:1; }
-.numbers .feature-popup__progress-go { flex:none; }
-/* The findings line above already sets the block apart, so it needs no rule or gap of its own. */
-.finding .feature-popup__progress { margin-top:0; padding-top:0; border-top:0; }
-.finding ol { display:grid; grid-template-columns: repeat(4,1fr); gap:4px; margin:8px 0 0; padding:0; list-style:none; }
-.finding li { color:#596572; text-align:center; font-size:11px; }
-.finding li::before { content:''; display:block; height:5px; background:currentColor; border-radius:8px; margin-bottom:5px; }
-.finding strong { color:#26384c; font-size:12px; display:block; }
-.finding li.counted { color:#157342; }
-.finding li.flagged { color:#aa2226; }
-</style>

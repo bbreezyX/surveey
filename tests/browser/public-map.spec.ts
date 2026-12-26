@@ -707,7 +707,7 @@ test('only Google Maps fills the action row after Tindak Lanjut is submitted', a
   }));
   await page.goto('/?nomor=' + encodeURIComponent(nomor));
   await expect(page.locator('#popup .feature-popup__progress.is-complete')).toBeVisible();
-  await expect(page.locator('#popup .reported-repair')).toHaveText('Perbaikan Dilaporkan');
+  await expect(page.locator('#popup .reported-repair')).toHaveText('Perbaikan sudah dilaporkan');
   const actions = page.locator('#popup .feature-popup__actions');
   await expect(actions.locator('a')).toHaveCount(1);
   const maps = actions.getByRole('link', { name: 'Google Maps' });
@@ -731,7 +731,7 @@ for (const issue of [{ PerluPerbaikan: 'Lampu mati' }, { TahapTemuan: [2, 3, 4] 
     headers: { 'access-control-allow-origin': '*' }, json: { stages: { [nomor]: 4 }, finishing: [nomor], pending: { [nomor]: [2] } },
   }));
   await page.goto('/?nomor=' + encodeURIComponent(nomor));
-  await expect(page.locator('#popup .reported-repair')).toHaveText('Perbaikan Dilaporkan');
+  await expect(page.locator('#popup .reported-repair')).toHaveText('Perbaikan sudah dilaporkan');
   const link = page.getByRole('link', { name: /Lapor Lagi titik/ });
   await expect(link).toHaveAttribute('href', 'https://www.esdm.cloud/lapangan/finishing?nomor=' + encodeURIComponent(nomor));
   await expect(page.locator('#popup .feature-popup__pending')).toHaveCount('TahapTemuan' in issue ? 1 : 0);

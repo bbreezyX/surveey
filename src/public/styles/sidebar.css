@@ -2055,11 +2055,4 @@ body.is-data-unavailable .atlas-summary {
 
 .finding-tag { display: inline-flex; width: fit-content; padding: 2px 6px; border-radius: 8px; background: #ffeded; color: #a51f25; font-size: 12px; font-weight: 700; }
 
-.repair-box {
-    display:flex; align-items:center; gap:6px; padding:7px 9px; margin-top:8px;
-    width:100%; background:#fff6e9; border:1px solid #ffcf96; border-radius:12px;
-    color:#943e08; font-size:14px; line-height:1.45; text-align:left;
-}
-.repair-box b::after { content:' · '; }
-.repair-box svg { flex:none; width:19px; height:19px; }
 .repair-tag { display:inline-flex; width:fit-content; padding:3px 7px; border-radius:10px; background:#fff1dc; color:#943e08; font-size:12px; font-weight:700; }

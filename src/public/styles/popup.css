@@ -765,20 +765,25 @@
     }
 }
 
-/* Build progress from esdm.cloud: a slim four-segment bar with each stage
-   named beneath it. Finished stages fill blue, like the pie on the pin, and
-   the whole bar turns green only once the lamp is lit: green means terpasang
-   on the pin, the list and the legend, so a unit with work left never wears
-   it here either. An untouched unit reads quiet; the next stage gets a faint
-   tint so the eye knows where work resumes. */
+/* Build progress from esdm.cloud: one line saying what the unit needs, then a
+   bar whose four segments carry the stage names. Finished stages fill blue,
+   like the pie on the pin, and the bar turns green only once the lamp is lit
+   and nothing is flagged: green means terpasang on the pin, the list and the
+   legend, so a unit with work left never wears it here either. */
 .feature-popup__progress {
+    --stage-done: var(--blue);
+    --stage-fix: #b8242a;
     display: block;
     margin-top: 12px;
-    padding-top: 10px;
-    border-top: 1px solid var(--divider);
+    container-type: inline-size;
     color: inherit;
     text-decoration: none;
-    border-radius: 2px;
+    border-radius: 8px;
+}
+
+/* A shade under --green: white 13px names on it need 4.5:1, --green gives 4.1. */
+.feature-popup__progress.is-complete {
+    --stage-done: #1b7f45;
 }
 
 /* No label: a small chevron after the count is the only cue that the block
@@ -820,35 +825,29 @@
 }
 
 .feature-popup__progress-head {
-    margin: 0 0 8px;
+    margin: 0 0 9px;
     display: flex;
-    justify-content: space-between;
     align-items: baseline;
     gap: 8px;
-    font: 500 12px/1.3 var(--font-ui);
-    color: var(--muted-2);
-}
-
-.feature-popup__progress-head strong {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
-    font-weight: 700;
+    font: 700 15px/1.3 var(--font-ui);
     color: var(--ink);
 }
 
-.feature-popup__progress.is-started .feature-popup__progress-head strong {
-    color: var(--blue-deep);
+.feature-popup__progress-head strong {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
 }
 
 .feature-popup__progress.is-complete .feature-popup__progress-head strong {
-    color: var(--green);
+    color: var(--stage-done);
+}
+
+.feature-popup__progress.has-issue .feature-popup__progress-head strong {
+    color: var(--stage-fix);
 }
 
 .feature-popup__progress-count {
-    font-weight: 600;
-    font-size: 11px;
-    color: var(--muted-2);
     font-variant-numeric: tabular-nums;
 }
 
@@ -862,64 +861,81 @@
 }
 
 .feature-popup__stages li {
-    font: 500 11px/1.2 var(--font-ui);
-    color: var(--muted-2);
-}
-
-/* The segment is drawn above the label, so the bar stays one continuous strip. */
-.feature-popup__stages li::before {
-    content: "";
-    display: block;
-    height: 5px;
-    margin-bottom: 5px;
-    background: var(--divider);
-}
-
-.feature-popup__stages li:first-child::before { border-radius: 999px 0 0 999px; }
-.feature-popup__stages li:last-child::before { border-radius: 0 999px 999px 0; }
-
-.feature-popup__stages li.is-done {
-    font-weight: 600;
-    color: var(--ink);
-}
-
-.feature-popup__stages li.is-done::before {
-    background: var(--blue);
-}
-
-.feature-popup__progress.is-complete .feature-popup__stages li::before {
-    background: var(--green);
-}
-
-.feature-popup__stages li.is-next::before {
-    background: var(--hairline-strong);
-}
-
-/* Lampu up with the pole but not yet seen lit at night: a dashed segment, like the badge's dashed ring. */
-.feature-popup__stages li.is-partial::before {
-    background: repeating-linear-gradient(90deg, var(--blue) 0 4px, transparent 4px 7px);
-}
-
-/* Stage reported on esdm.cloud/lapangan and awaiting review: neutral dashed segment + clock line below,
-   matching the list's pending pill (a wait, not an error or accepted stage). */
-.feature-popup__stages li.is-pending {
-    font-weight: 600;
-    color: var(--ink);
-}
-
-.feature-popup__stages li.is-pending::before {
-    background: repeating-linear-gradient(90deg, var(--muted-2) 0 4px, transparent 4px 7px);
-}
-
-.feature-popup__pending {
     display: flex;
     align-items: center;
-    gap: 5px;
-    margin: 7px 0 0;
+    justify-content: center;
+    gap: 3px;
+    height: 34px;
+    background: var(--divider);
     color: var(--muted);
-    font: 600 11.5px/1.3 var(--font-ui);
+    font: 400 13px/1 var(--font-ui);
+}
+
+.feature-popup__stages li:first-child { border-radius: 9px 0 0 9px; }
+.feature-popup__stages li:last-child { border-radius: 0 9px 9px 0; }
+
+.feature-popup__stages svg {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Only a card narrower than any phone we support drops the marks; the names stay. */
+@container (max-width: 250px) {
+    .feature-popup__stages svg {
+        display: none;
+    }
+}
+
+.feature-popup__stages li:is(.is-done, .is-fix) {
+    background: var(--stage-done);
+    color: #fff;
+    font-weight: 700;
+}
+
+.feature-popup__stages li.is-fix {
+    background: var(--stage-fix);
+}
+
+/* Built, but not counted until the flagged stage below it is repaired. */
+.feature-popup__stages li.is-held {
+    background: #d3e6f5;
+    color: var(--ink);
+    font-weight: 700;
+}
+
+/* Lampu up with the pole but not yet seen lit at night: a dashed edge, like the badge's dashed ring. */
+.feature-popup__stages li.is-partial {
+    outline: 1.5px dashed var(--blue);
+    outline-offset: -1.5px;
+    color: var(--ink);
+}
+
+.feature-popup__stages li.is-pending {
+    color: var(--ink);
+}
+
+.feature-popup__progress-note {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 9px 0 0;
+    font: 400 13px/1.4 var(--font-ui);
+    color: var(--ink);
+}
+
+.feature-popup__progress-note svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
 }
 
 .feature-popup__pending svg {
-    flex: none;
+    width: 14px;
+    height: 14px;
 }

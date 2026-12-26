@@ -2109,7 +2109,7 @@ body.is-sidebar-collapsed .map-legend {
     }
 
     .feature-popup__body {
-        padding-bottom: 4px;
+        padding-bottom: 12px;
     }
 
     .feature-popup__actions {
@@ -2144,10 +2144,17 @@ body.is-sidebar-collapsed .map-legend {
         }
     }
 
-    /* Short screens give the photo back some height for the details. */
+    /* Short screens give the photo back some height for the details, and the
+       progress block moves above the address: a wrapped address pushed the bar
+       up to 54px behind the pinned row on 320x568, 360x640 and 375x667 phones,
+       and what the unit needs matters more there than its address. */
     @media (max-height: 700px) {
         .feature-popup__media {
             height: 104px;
+        }
+
+        .feature-popup__meta {
+            order: 1;
         }
     }
 
@@ -2192,7 +2199,6 @@ body.is-sidebar-collapsed .map-legend {
 
         .feature-popup__progress {
             margin-top: 6px;
-            padding-top: 8px;
         }
 
         .feature-popup__actions {
