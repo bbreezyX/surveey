@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kartu titik · Mockup progres</title>
+<link rel="stylesheet" href="../../src/public/styles/fonts.css">
+<link rel="stylesheet" href="../../src/public/styles/tokens.css">
+<link rel="stylesheet" href="../../src/public/styles/layout.css">
+<link rel="stylesheet" href="../../src/public/styles/popup.css">
+<link rel="stylesheet" href="../../src/public/styles/responsive.css">
+<link rel="stylesheet" href="blok.css">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #33402a; }
+#peta { position: fixed; inset: 0; }
+#peta img { position: absolute; width: 256px; height: 256px; }
+#pin { position: fixed; z-index: 3; width: 40px; height: 48px; transform: translate(-50%, -100%); }
+.ol-popup { display: block; }
+#sheet { display: none; }
+@media (max-width: 959px) {
+  #sheet { display: grid; place-items: center; position: fixed; z-index: 23; inset: auto 0 0; height: 48px; border-radius: 22px 22px 0 0; background: #fff; font: 700 12px var(--font-ui); color: var(--ink); }
+  .ol-popup { opacity: 1 !important; transform: none !important; pointer-events: auto !important; visibility: visible !important; }
+}
+@media (min-width: 960px) { #kartu.ol-popup { position: fixed; } }
+</style>
+</head>
+<body class="is-popup-open">
+<div id="peta" aria-hidden="true"></div>
+<svg id="pin" viewBox="0 0 40 48" aria-hidden="true"></svg>
+<div id="kartu" class="ol-popup is-open"></div>
+<div id="sheet">Lihat Daftar Titik · Kab. Sarolangun</div>
+<script src="blok.js"></script>
+<script src="inset.js"></script>
+<script src="kartu.js"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progres per titik · 3 desain</title>
+<link rel="stylesheet" href="../../src/public/styles/fonts.css">
+<link rel="stylesheet" href="../../src/public/styles/tokens.css">
+<link rel="stylesheet" href="../../src/public/styles/popup.css">
+<link rel="stylesheet" href="blok.css">
+<style>
+body { margin: 0; padding: 40px 32px 64px; background: #e6eef5; color: var(--ink); font: 400 15px/1.5 var(--font-ui); }
+main { display: grid; gap: 64px; max-width: 1400px; margin: auto; }
+h1, h2, h3, p { margin: 0; }
+h1, h2 { font-size: 24px; line-height: 1.25; font-weight: 700; }
+main > section > p, header p { max-width: 68ch; margin-top: 6px; }
+h3 { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+.layar { display: flex; flex-wrap: wrap; gap: 28px; margin-top: 20px; }
+.bingkai { overflow: hidden; border-radius: 22px; background: #33402a; }
+.bingkai iframe { display: block; border: 0; transform-origin: 0 0; }
+.hp, .hp .bingkai { width: 300px; } .hp .bingkai { height: 650px; } .hp iframe { width: 375px; height: 812px; transform: scale(.8); }
+.pc, .pc .bingkai { width: min(700px, 100%); } .pc .bingkai { height: 650px; } .pc iframe { width: 1000px; height: 929px; transform: scale(.7); }
+.tabel { overflow-x: auto; margin-top: 20px; }
+table { border-collapse: separate; border-spacing: 14px; margin: 0 -14px; }
+th { text-align: left; vertical-align: top; font-size: 15px; font-weight: 700; }
+tbody th { width: 150px; padding-top: 16px; }
+tbody th span { display: block; font-weight: 400; }
+td { vertical-align: top; width: 280px; min-width: 280px; padding: 2px 16px 16px; border-radius: 14px; background: #fff; }
+</style>
+</head>
+<body>
+<main>
+<header><h1>Progres per titik: 3 desain</h1><p>Semua kondisi memakai kartu Titik 018 sebagai contoh. Di setiap desain, titik tanpa temuan dan titik dengan temuan memakai susunan, angka, dan istilah yang sama.</p></header>
+</main>
+<script src="blok.js"></script>
+<script src="papan.js"></script>
+</body>
+</html>
