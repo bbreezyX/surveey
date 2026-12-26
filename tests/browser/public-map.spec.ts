@@ -735,6 +735,9 @@ for (const issue of [{ PerluPerbaikan: 'Lampu mati' }, { TahapTemuan: [2, 3, 4] 
   const link = page.getByRole('link', { name: /Lapor Lagi titik/ });
   await expect(link).toHaveAttribute('href', 'https://www.esdm.cloud/lapangan/finishing?nomor=' + encodeURIComponent(nomor));
   await expect(page.locator('#popup .feature-popup__pending')).toHaveCount('TahapTemuan' in issue ? 1 : 0);
+  const history = page.locator('#popup .feature-popup__progress');
+  await expect(history).toHaveAttribute('href', 'https://www.esdm.cloud/lapangan?nomor=' + encodeURIComponent(nomor));
+  await expect(history).toHaveAttribute('target', '_blank');
 });
 
 test('reported repairs filter follows the map into a region, opens the point and resets', async ({ page }) => {

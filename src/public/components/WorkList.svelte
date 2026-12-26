@@ -66,11 +66,11 @@
       {@const waiting = openPendingStages(progress.get(point.nomor) ?? 0, state.pending?.get(point.nomor))}
       {@const flags = [point.duplikat ? STATUS_LABEL.duplikat.tag : '', point.belum ? STATUS_LABEL.belum.tag : ''].filter(Boolean)}
       <div class="work-row" class:is-recent={state.recentNomor === point.nomor}>
-        <button class="work-row__main" class:is-recent={state.recentNomor === point.nomor} type="button" data-item-id={point.nomor} aria-pressed={state.selectedNomor === point.nomor} aria-label={[`Titik ${point.display.code}`, ...flags, point.display.primary, point.repair ? 'Perlu Perbaikan · ' + point.repair : '', point.findings?.length ? 'Temuan pekerjaan' : '', point.finishingReported ? 'Perbaikan dilaporkan' : '', waiting.length ? pendingSummary(waiting) : '', state.recentNomor === point.nomor ? 'Terakhir dilihat' : '', 'lihat di peta'].filter(Boolean).join('. ')} onclick={event => state.select(point.nomor, event.currentTarget)}>
+        <button class="work-row__main" class:is-recent={state.recentNomor === point.nomor} type="button" data-item-id={point.nomor} aria-pressed={state.selectedNomor === point.nomor} aria-label={[`Titik ${point.display.code}`, ...flags, point.display.primary, point.repair ? 'Perlu Perbaikan · ' + point.repair : '', point.findings?.length ? 'Progres ditahan' : '', point.finishingReported ? 'Perbaikan dilaporkan' : '', waiting.length ? pendingSummary(waiting) : '', state.recentNomor === point.nomor ? 'Terakhir dilihat' : '', 'lihat di peta'].filter(Boolean).join('. ')} onclick={event => state.select(point.nomor, event.currentTarget)}>
           <span class="atlas-unit" class:is-active={state.selectedNomor === point.nomor} class:is-duplikat={point.duplikat} class:is-belum={point.belum}>{point.display.code}</span>
           <span class="work-row__text">
             {#if point.repair}<span class="repair-tag">{point.repair}</span>{/if}
-            {#if point.findings?.length}<span class="finding-tag">Temuan</span>{/if}
+            {#if point.findings?.length}<span class="finding-tag">Ditahan</span>{/if}
                   {#if waiting.length}<span class="atlas-pt__stage is-pending" title={pendingSummary(waiting)}>{@html PENDING_CLOCK_SVG}{pendingLabel(waiting)}</span>{/if}
             <span class="work-row__coord" class:is-none={point.belum}>{point.belum ? 'Belum ada koordinat' : point.koordinat}</span>
           </span>
@@ -111,7 +111,7 @@
     <details class="work-group" open={state.stageFilter !== null}>
       <summary onclick={revealSummary}>
         <span class="finding-tag" aria-hidden="true">!</span>
-        <span><span class="work-group__title">Progres ditahan</span><span class="work-group__note">Temuan pekerjaan aktif</span></span>
+        <span><span class="work-group__title">Progres ditahan</span><span class="work-group__note">Ada tahap perlu diperbaiki</span></span>
         <span class="work-group__count">{heldRows.length}</span>
       </summary>
       {@render rows(heldRows, false)}

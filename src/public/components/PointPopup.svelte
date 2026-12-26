@@ -65,19 +65,22 @@
     {/if}
     {#if findings.length}
       <section class="finding">
-        <h4><span aria-hidden="true">!</span>Temuan pekerjaan</h4>
-        <p>{affected} perlu diperbaiki.{#if blocked}{' '}{blocked} ikut ditahan sampai perbaikan diverifikasi.{/if}</p>
-        <div class="numbers">{#if stage !== null}Progres fisik <b>{stage}/4</b><span></span>Progres <b>{countedStage}/4</b>{:else}{progressFailed ? 'Progres fisik belum tersedia.' : 'Memuat progres fisik…'}{/if}</div>
+        <h4><span aria-hidden="true">!</span>{affected} perlu diperbaiki</h4>
+        {#if blocked}<p>{blocked} ikut ditahan sampai perbaikan diverifikasi.</p>{/if}
+        <!-- The same way to the point's reports on esdm.cloud as the plain progress block below: a Temuan is when a reader most wants the evidence. -->
+        <a class="feature-popup__progress" href={progressReportUrl(point.nomor)} target="_blank" rel="noopener" title="Buka riwayat tahap titik ini di esdm.cloud">
+        <div class="numbers">{#if stage !== null}Progres fisik <b>{stage}/4</b><span></span>Progres <b>{countedStage}/4</b>{:else}{progressFailed ? 'Progres fisik belum tersedia.' : 'Memuat progres fisik…'}{/if}<span class="feature-popup__progress-go" aria-hidden="true"></span></div>
         <ol>
           {#each BUILD_STAGES as name, i}
             {@const flagged = findings.includes(i + 1)}
             {@const counted = i + 1 < first && stage !== null && stage > i}
             <li class:flagged class:counted>
               <strong>{name}</strong>
-              {flagged ? 'Temuan' : counted ? 'Dihitung' : i + 1 > first ? 'Ditahan' : stage === null ? '—' : 'Belum'}
+              {flagged ? 'Perbaiki' : counted ? 'Dihitung' : i + 1 > first ? 'Ditahan' : stage === null ? '—' : 'Belum'}
             </li>
           {/each}
         </ol>
+        </a>
         {#if openPending.length}<p class="feature-popup__pending">{@html PENDING_CLOCK_SVG}{pendingSummary(openPending)}</p>{/if}
       </section>
     {:else if stage !== null}
@@ -120,11 +123,14 @@
 .reported-repair :global(svg) { width: 20px; height: 20px; }
 
 .finding { margin-top: 14px; font-size: 13px; line-height: 1.45; color:#314559; }
-.finding h4 { display:flex; align-items:center; gap:7px; color:#ad2328; font-size:16px; font-weight:750; margin:0; }
-.finding h4 span { border-radius:50%; background:#c12529; text-align:center; color:white; width:18px; line-height:18px; font-size:14px; }
-.finding p { margin:5px 0 11px; }
+.finding h4 { display:flex; align-items:center; gap:7px; color:#ad2328; font-size:16px; line-height:1.3; font-weight:750; margin:0 0 10px; }
+.finding h4 span { border-radius:50%; background:#c12529; text-align:center; color:white; flex:none; width:18px; line-height:18px; font-size:14px; }
+.finding p { margin:-5px 0 11px; }
 .numbers { display:flex; gap:6px; align-items:center; font-size:14px; }
 .numbers span { flex:1; }
+.numbers .feature-popup__progress-go { flex:none; }
+/* The findings line above already sets the block apart, so it needs no rule or gap of its own. */
+.finding .feature-popup__progress { margin-top:0; padding-top:0; border-top:0; }
 .finding ol { display:grid; grid-template-columns: repeat(4,1fr); gap:4px; margin:8px 0 0; padding:0; list-style:none; }
 .finding li { color:#596572; text-align:center; font-size:11px; }
 .finding li::before { content:''; display:block; height:5px; background:currentColor; border-radius:8px; margin-bottom:5px; }
