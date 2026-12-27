@@ -306,7 +306,7 @@ it('keeps the construction marker when adding the blue repair badge to cached pi
   }
 });
 
-it('marks only the flagged stages a crew already reported again, and drops the mark once the stage is verified', () => {
+it('marks a point the crew repaired, tells stages still to verify from verified ones, and keeps the mark after that', () => {
   const data = dataset();
   const [held, waiting, open] = data.points;
   held.findings = [1, 2, 3, 4]; waiting.findings = [1, 2]; open.findings = undefined;
@@ -319,8 +319,8 @@ it('marks only the flagged stages a crew already reported again, and drops the m
   state.pending = new Map([[waiting.nomor, [2]]]);
   expect([at(held.nomor).repairedStages, at(held.nomor).finishingReported]).toEqual([[1], true]);
   expect([at(waiting.nomor).repairedStages, at(waiting.nomor).finishingReported]).toEqual([[2], true]);
-  // Nothing is flagged here any more: the point must offer its next report as any other.
-  expect(at(open.nomor)).toBe(open);
+  // Verified in Admin Survey: 010, 013 and 019 lost their wrench at this moment while 014 beside them kept it.
+  expect([at(open.nomor).repairedStages, at(open.nomor).verifiedRepairs, at(open.nomor).finishingReported]).toEqual([undefined, [1], true]);
   const same = at(held.nomor);
   state.repairs = new Map(state.repairs!);
   expect(at(held.nomor)).toBe(same);

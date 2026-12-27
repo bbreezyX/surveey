@@ -832,3 +832,23 @@ for (const onlyRepairs of [false, true]) test(`today's list keeps repairs apart 
   await row.click();
   await expect(page.locator('#popup .feature-popup__id')).toContainText('Titik 001');
 });
+
+for (const stage of [4, 2]) test(`a verified repair keeps its mark and the point's next report at stage ${stage}`, async ({ page }) => {
+  const nomor = 'KOTA JAMBI-ALAM BARAJO-BAGAN PETE-001', flagged = stage === 4 ? [2, 3, 4] : [];
+  await page.route('**/data/points.geojson*', async route => {
+    const response = await route.fetch(), data = await response.json();
+    data.features.find((feature: { properties: { Nomor: string } }) => feature.properties.Nomor === nomor).properties.TahapTemuan = flagged;
+    await route.fulfill({ response, json: data });
+  });
+  await page.route('**/api/public/survey-progress*', route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' }, json: { stages: { [nomor]: stage }, finishing: [], pending: {}, repairs: { [nomor]: [1] } },
+  }));
+  await page.goto('/?nomor=' + encodeURIComponent(nomor));
+  await expect(page.locator('#popup .feature-popup__stages li').first()).toHaveClass('is-done');
+  await expect(page.locator('#popup .reported-repair')).toHaveText('Perbaikan Galian sudah diverifikasi');
+  await expect(page.locator('#popup .feature-popup__report')).toHaveText('Lapor');
+  await page.getByRole('button', { name: 'Tutup info titik' }).click();
+  await page.locator('.list-mode').getByRole('button', { name: /^Progres/ }).click();
+  const row = page.locator('.work-row', { has: page.locator(`[data-item-id="${nomor}"]`) });
+  await expect(row.locator('.work-row__lapor')).toHaveCount(flagged.length ? 0 : 1);
+});

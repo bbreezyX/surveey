@@ -10,6 +10,8 @@ export interface SurveyPoint extends PointFlags {
   finishingReported?: boolean;
   /** Flagged stages already reported again (reportedRepairs); absent when there is none. */
   repairedStages?: readonly number[];
+  /** Stages whose repair Admin Survey has verified, so no longer flagged; absent when there is none. */
+  verifiedRepairs?: readonly number[];
   findings?: readonly number[];
   id: string; nomor: string; nama: string; jalur: string; alamat: string;
   keterangan: string; tanggal: string; photo: string; catatan: string;

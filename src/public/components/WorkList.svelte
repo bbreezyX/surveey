@@ -3,7 +3,7 @@
   import type { SurveyPoint } from '../../shared/survey/types';
   import { desaGroups, groupHead } from '../state/list-model';
   import { progressReportUrl } from '../../shared/survey/report';
-  import { FINISHING, REPAIR, BUILD_STAGES, NEXT_REPORT, PENDING_CLOCK_SVG, matchesStageFilter, openPendingStages, pendingLabel, pendingSummary, reportReceipt, tallyStages, WORK_DONE, workBadgeSvg, workGroups, type StageFilter, type SurveyProgress } from '../../shared/survey/progress';
+  import { FINISHING, REPAIR, BUILD_STAGES, NEXT_REPORT, PENDING_CLOCK_SVG, matchesStageFilter, openPendingStages, pendingLabel, pendingSummary, reportReceipt, tallyStages, WORK_DONE, workBadgeSvg, workGroups, workStep, type StageFilter, type SurveyProgress } from '../../shared/survey/progress';
   import { STATUS_LABEL } from '../../shared/survey/status';
   import StageBar from './StageBar.svelte';
   import StageLegend from './StageLegend.svelte';
@@ -75,7 +75,7 @@
             <span class="work-row__coord" class:is-none={point.belum}>{point.belum ? 'Belum ada koordinat' : point.koordinat}</span>
           </span>
         </button>
-        {#if point.finishingReported && !point.repair && !point.findings?.length}
+        {#if point.finishingReported && !point.repair && !point.findings?.length && workStep(progress.get(point.nomor) ?? 0) === WORK_DONE}
           <span class="reported-tag" title="Perbaikan Dilaporkan">{@html workBadgeSvg(FINISHING)}Dilaporkan</span>
         {:else if done || point.repair}<span class="work-row__done">{point.repair ? 'Lampu ditahan' : 'Selesai'}</span>
         {:else if !point.findings?.length}<a class="work-row__lapor" href={progressReportUrl(point.nomor)} title="Lapor progres galian, cor, tiang, atau lampu untuk titik ini" aria-label={`Lapor progres titik ${point.display.code}`}><Icon name="camera" size={16}/><span>Lapor</span></a>{/if}

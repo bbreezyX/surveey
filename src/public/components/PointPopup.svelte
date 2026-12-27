@@ -46,6 +46,8 @@
   const heldNames = $derived(steps.filter(step => step.kind === 'held').map(step => step.name));
   const flaggedNames = $derived(names.format(BUILD_STAGES.filter((_, index) => findings.includes(index + 1))));
   const stageNames = (stages: readonly number[]) => names.format(stages.map(number => BUILD_STAGES[number - 1]));
+  // What still waits comes first; a verified repair is named once nothing does. The finishing form names no stage.
+  const repairNote = $derived(repaired.length ? `Perbaikan ${stageNames(repaired)} sudah dilaporkan` : point.verifiedRepairs ? `Perbaikan ${stageNames(point.verifiedRepairs)} sudah diverifikasi` : 'Perbaikan sudah dilaporkan');
   const toRepair = $derived(findings.filter(number => !repaired.includes(number)));
   const complete = $derived(stage !== null && stageDone(countedStage));
   const headline = $derived(findings.length ? toRepair.length ? `Perbaiki ${stageNames(toRepair)}` : 'Perbaikan menunggu verifikasi' : point.repair ? point.repair === 'Lainnya' ? 'Perlu perbaikan' : `Perbaiki: ${point.repair}` : complete ? 'Terpasang' : stage ? `${BUILD_STAGES[stage - 1]} selesai` : 'Belum dimulai');
@@ -97,24 +99,24 @@
         {#if findings.length && point.repair}<p class="feature-popup__progress-note">Perlu perbaikan: {point.repair}</p>{/if}
         {#if heldNames.length}<p class="feature-popup__progress-note">{names.format(heldNames)} ditahan sampai {findings.length ? `${flaggedNames} diperbaiki` : 'perbaikan selesai'}</p>{/if}
         {#if openPending.length}<p class="feature-popup__progress-note feature-popup__pending">{@html PENDING_CLOCK_SVG}<span>{pendingSummary(openPending)}</span></p>{/if}
-        {#if finishing}<p class="feature-popup__progress-note reported-repair">{@html FINISHING_ICON}Perbaikan {repaired.length ? stageNames(repaired) + ' ' : ''}sudah dilaporkan</p>{/if}
+        {#if finishing}<p class="feature-popup__progress-note reported-repair">{@html FINISHING_ICON}{repairNote}</p>{/if}
       </a>
     {/if}
     <div class="feature-popup__rule"></div>
   </div>
   <!-- Wait for progress before offering a report. Submitted repair evidence leaves only directions,
        unless admin still has a Temuan or Perlu Perbaikan open: then the crew can send evidence again.
-       A Temuan names stages, and only /lapangan's report says which one was redone and can be accepted or
-       rejected; the finishing form stores photos without a stage, so its reports left all four cells red. -->
        A finished point takes a Tindak Lanjut only while Perlu Perbaikan is open: accepting a Tiang also records the
        lamp on it, so the button used to appear at once and Kemuning 017's lamp photos were filed as a repair.
+       A Temuan names stages, and only /lapangan's report says which one was redone and can be accepted or
+       rejected; the finishing form stores photos without a stage, so its reports left all four cells red. -->
   <div class="feature-popup__actions">
     {#if !point.belum}<a class="feature-popup__route" href={googleMapsUrl(point)} target="_blank" rel="noopener noreferrer" title="Buka titik ini di Google Maps; rute bisa dimulai dari sana"><span class="feature-popup__route-icon"><Icon name="route" size={18}/></span><span class="feature-popup__route-text"><strong>Google Maps</strong></span><span class="feature-popup__route-ext"><Icon name="external" size={12}/></span></a>{/if}
     {#if installed && !findings.length && point.repair}
       <a class="feature-popup__report feature-popup__repair" href={finishingReportUrl(point.nomor)} title="Kirim foto hasil finishing" aria-label={`${finishing ? 'Lapor Lagi' : 'Tindak Lanjut'} titik ${point.display.code}`}>
         <Icon name="camera" size={16}/><span>{finishing ? 'Lapor Lagi' : 'Tindak Lanjut'}</span>
       </a>
-    {:else if (!finishing || openIssue) && (!installed || findings.length) && (stage !== null || progressFailed)}
+    {:else if (!installed || findings.length) && (stage !== null || progressFailed)}
       <a class="feature-popup__report" href={progressReportUrl(point.nomor)} title="Lapor progres galian, cor, tiang, atau lampu untuk titik ini" aria-label="Lapor progres titik ini"><Icon name="camera" size={16}/><span>Lapor</span></a>
     {/if}
   </div>

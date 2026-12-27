@@ -92,10 +92,12 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
     const next = sortedPoints.map(source => {
       let point = source;
       const repairedStages = source.cadangan ? [] : reportedRepairs(source.findings, repairs?.get(source.nomor), pending?.get(source.nomor));
-      if (!source.cadangan && (repairedStages.length || finishing?.has(source.nomor))) {
+      // The mark stays after Admin Survey verifies the repair, as it does for the finishing form's reports.
+      const verifiedRepairs = source.cadangan ? [] : (repairs?.get(source.nomor) ?? []).filter(stage => !repairedStages.includes(stage) && !pending?.get(source.nomor)?.includes(stage));
+      if (!source.cadangan && (repairedStages.length || verifiedRepairs.length || finishing?.has(source.nomor))) {
         let reported = reportedPoints.get(source);
-        if (!reported || (reported.repairedStages ?? []).join() !== repairedStages.join()) {
-          reported = { ...source, finishingReported: true, ...(repairedStages.length && { repairedStages }) };
+        if (!reported || (reported.repairedStages ?? []).join() !== repairedStages.join() || (reported.verifiedRepairs ?? []).join() !== verifiedRepairs.join()) {
+          reported = { ...source, finishingReported: true, ...(repairedStages.length && { repairedStages }), ...(verifiedRepairs.length && { verifiedRepairs }) };
           reportedPoints.set(source, reported);
         }
         point = reported;

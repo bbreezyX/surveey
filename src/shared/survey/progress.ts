@@ -33,7 +33,7 @@ function stageLists(value: unknown, key: 'pending' | 'repairs'): SurveyPending {
   }
   return pending;
 }
-// The flagged stages of a unit that already have such a report; a verified stage is no longer flagged and drops out.
+// The flagged stages of a unit that already have such a report; a verified stage is no longer flagged and counts as done.
 export function reportedRepairs(findings: readonly number[] | undefined, repairs: readonly number[] | undefined, pending: readonly number[] | undefined): number[] {
   return (findings ?? []).filter(stage => repairs?.includes(stage) || pending?.includes(stage));
 }
