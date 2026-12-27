@@ -23,6 +23,9 @@
   const installed = $derived(stage !== null && stageDone(stage));
   // Under a Temuan the flagged stages were accepted once, so new photos of them wait from the counted stage on.
   const openPending = $derived(stage !== null ? openPendingStages(findings.length ? countedStage : stage, pending) : []);
+  // Flagged stages the crew has reported again. They stay out of the count until Admin Survey verifies them, but
+  // the card must not ask for them a second time: Galian 010 and 019 stayed red the moment esdm.cloud accepted them.
+  const repaired = $derived(point.repairedStages ?? []);
   const openIssue = $derived(!!point.repair || findings.length > 0);
   // One bar for every unit, with or without a Temuan, so the same colour and word mean the same thing everywhere.
   // "Ditahan" is only for a stage already built above a flagged one: 66 units used to read "Ditahan" on a Tiang
@@ -31,6 +34,7 @@
   const lampRepair = $derived(!!point.repair?.startsWith('Lampu'));
   const steps = $derived(BUILD_STAGES.map((name, index) => {
     const number = index + 1;
+    if (repaired.includes(number)) return { name, kind: 'reported', status: 'perbaikan sudah dilaporkan' };
     if (findings.includes(number) || (lampRepair && number === BUILD_STAGES.length)) return { name, kind: 'fix', status: 'perlu diperbaiki' };
     if (stage === null) return { name, kind: 'todo', status: '' };
     if (index < countedStage) return { name, kind: 'done', status: 'selesai' };
@@ -41,8 +45,10 @@
   }));
   const heldNames = $derived(steps.filter(step => step.kind === 'held').map(step => step.name));
   const flaggedNames = $derived(names.format(BUILD_STAGES.filter((_, index) => findings.includes(index + 1))));
+  const stageNames = (stages: readonly number[]) => names.format(stages.map(number => BUILD_STAGES[number - 1]));
+  const toRepair = $derived(findings.filter(number => !repaired.includes(number)));
   const complete = $derived(stage !== null && stageDone(countedStage));
-  const headline = $derived(findings.length ? `Perbaiki ${flaggedNames}` : point.repair ? point.repair === 'Lainnya' ? 'Perlu perbaikan' : `Perbaiki: ${point.repair}` : complete ? 'Terpasang' : stage ? `${BUILD_STAGES[stage - 1]} selesai` : 'Belum dimulai');
+  const headline = $derived(findings.length ? toRepair.length ? `Perbaiki ${stageNames(toRepair)}` : 'Perbaikan menunggu verifikasi' : point.repair ? point.repair === 'Lainnya' ? 'Perlu perbaikan' : `Perbaiki: ${point.repair}` : complete ? 'Terpasang' : stage ? `${BUILD_STAGES[stage - 1]} selesai` : 'Belum dimulai');
   const photo = $derived(legacyPhotoUrl(point.photo));
   const kind = $derived(point.belum ? 'belum' : point.duplikat ? 'duplikat' : point.cadangan ? 'cadangan' : null);
   const sharedCoordinateCount = $derived(points.filter(p => p.latNum.toFixed(6) === point.latNum.toFixed(6) && p.lonNum.toFixed(6) === point.lonNum.toFixed(6)).length);
@@ -84,14 +90,14 @@
         <p class="feature-popup__progress-head"><strong>{headline}</strong>{#if stage !== null}<span class="feature-popup__progress-count" aria-hidden="true">{countedStage}/{BUILD_STAGES.length}</span><span class="visually-hidden">, {countedStage} dari {BUILD_STAGES.length} tahap selesai</span>{/if}<span class="feature-popup__progress-go" aria-hidden="true"></span></p>
         <ol class="feature-popup__stages">
           {#each steps as step (step.name)}
-            <li class={`is-${step.kind}`}>{#if STEP_MARK[step.kind]}<svg viewBox="0 0 14 14" aria-hidden="true"><path d={STEP_MARK[step.kind]}/></svg>{:else if step.kind === 'pending'}{@html PENDING_CLOCK_SVG}{/if}{step.name}<span class="visually-hidden">{` ${step.status}`}</span></li>
+            <li class={`is-${step.kind}`}>{#if STEP_MARK[step.kind]}<svg viewBox="0 0 14 14" aria-hidden="true"><path d={STEP_MARK[step.kind]}/></svg>{:else if step.kind === 'pending'}{@html PENDING_CLOCK_SVG}{:else if step.kind === 'reported'}{@html FINISHING_ICON}{/if}{step.name}<span class="visually-hidden">{` ${step.status}`}</span></li>
           {/each}
         </ol>
         {#if stage === null}<p class="feature-popup__progress-note">{progressFailed ? 'Progres belum tersedia.' : 'Memuat progres…'}</p>{/if}
         {#if findings.length && point.repair}<p class="feature-popup__progress-note">Perlu perbaikan: {point.repair}</p>{/if}
         {#if heldNames.length}<p class="feature-popup__progress-note">{names.format(heldNames)} ditahan sampai {findings.length ? `${flaggedNames} diperbaiki` : 'perbaikan selesai'}</p>{/if}
         {#if openPending.length}<p class="feature-popup__progress-note feature-popup__pending">{@html PENDING_CLOCK_SVG}<span>{pendingSummary(openPending)}</span></p>{/if}
-        {#if finishing}<p class="feature-popup__progress-note reported-repair">{@html FINISHING_ICON}Perbaikan sudah dilaporkan</p>{/if}
+        {#if finishing}<p class="feature-popup__progress-note reported-repair">{@html FINISHING_ICON}Perbaikan {repaired.length ? stageNames(repaired) + ' ' : ''}sudah dilaporkan</p>{/if}
       </a>
     {/if}
     <div class="feature-popup__rule"></div>

@@ -55,6 +55,7 @@
   const regionTally = $derived(state.progress ? tallyStages(regionPoints, state.progress, state.pending) : null);
   // "Hari ini" (mockup E): a chip by the province total, "+n" in the legend, a chip on each kabupaten that moved.
   // Nothing at all on a day with no stage recorded yet, rather than a row of zeros.
+  const repairsToday = $derived(state.progress ? todayTally(state.points, state.repairsToday).list : []);
   const today = $derived(state.progress && state.today?.length ? todayTally(state.points, state.today, state.stageFilter) : null);
   // What the one live region (LiveStatus) says for whichever count line shows. The count lines themselves are not
   // live, and neither is the list: it used to sit in an aria-live wrapper, so each keystroke queued every
@@ -227,7 +228,7 @@
         <div class="atlas-summary atlas-summary--total atlas-summary--progress">
           <div class="progress-total__top">
             <span>Progres Tahapan Pekerjaan</span>
-            {#if today?.list.length}<TodayChip {state} list={today.list}/>{/if}
+            {#if today?.list.length || repairsToday.length}<TodayChip {state} list={today?.list ?? []} repairs={repairsToday}/>{/if}
           </div>
           {#if provinceTally}
             <div class="progress-metrics">

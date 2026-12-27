@@ -1127,6 +1127,8 @@
 
 .today-chip svg {
     flex: none;
+    max-width: 13px;
+    max-height: 13px;
 }
 
 button.today-chip {
@@ -1227,6 +1229,10 @@ button.today-chip {
     margin: 0;
     font-size: 14.5px;
     font-weight: 750;
+}
+
+.today-pop__list + .today-pop__title {
+    margin-top: 14px;
 }
 
 .today-pop__day {

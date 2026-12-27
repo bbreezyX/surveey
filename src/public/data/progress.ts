@@ -1,8 +1,8 @@
-import { PROGRESS_URL, parsePending, parseProgress, parseToday, type SurveyPending, type SurveyProgress, type SurveyToday } from '../../shared/survey/progress';
+import { PROGRESS_URL, parsePending, parseProgress, parseRepairs, parseToday, type SurveyPending, type SurveyProgress, type SurveyToday } from '../../shared/survey/progress';
 import { FINISHING_ORIGIN, PROGRESS_REPORT_ORIGIN } from '../../shared/survey/report';
 // Optional: the map is whole without it. A slow or failed esdm.cloud leaves the pins as they were.
 const URL_OVERRIDE: string = import.meta.env.VITE_PROGRESS_URL ?? '';
-export type ProgressFeed = { stages: SurveyProgress; pending: SurveyPending; today: SurveyToday; finishing: ReadonlySet<string> | null };
+export type ProgressFeed = { stages: SurveyProgress; pending: SurveyPending; repairs: SurveyPending; today: SurveyToday; repairsToday: SurveyToday; finishing: ReadonlySet<string> | null };
 // fresh: a crew just back from reporting must see that report, so the request goes past the 60 s copy a
 // shared cache may hold as well as the browser's (a query no cache has seen).
 export async function loadProgress(signal: AbortSignal, fresh = false): Promise<ProgressFeed | null> {
@@ -28,7 +28,8 @@ export async function loadProgress(signal: AbortSignal, fresh = false): Promise<
     if (!value) return null;
     const numbers = inspections?.finishing ?? value.finishing;
     const finishing = Array.isArray(numbers) ? new Set(numbers.filter((n): n is string => typeof n === 'string')) : null;
-    return { finishing, stages: parseProgress(value), pending: parsePending(value), today: parseToday(value) };
+    return { finishing, stages: parseProgress(value), pending: parsePending(value), repairs: parseRepairs(value), today: parseToday(value),
+      repairsToday: parseToday({ todayStages: (value as { repairsToday?: unknown }).repairsToday }) };
   } catch {
     return null;
   } finally {

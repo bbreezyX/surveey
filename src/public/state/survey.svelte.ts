@@ -1,7 +1,7 @@
 import type { SurveyDataset, SurveyPoint, StatusFilter } from '../../shared/survey/types';
 import { matchesQuery } from '../../shared/survey/search';
 import { countOfficialPoints, STATUS_LABEL } from '../../shared/survey/status';
-import { recognized, matchesStageFilter, reportReceipt, type StageFilter, type SurveyPending, type SurveyProgress, type SurveyToday } from '../../shared/survey/progress';
+import { reportedRepairs, recognized, matchesStageFilter, reportReceipt, type StageFilter, type SurveyPending, type SurveyProgress, type SurveyToday } from '../../shared/survey/progress';
 import type { LastReport, ListMode, WorkMemory } from './work-memory';
 import { distanceMeters } from './nearby';
 import { initialYear, summarizeYears } from '../../shared/survey/years';
@@ -48,8 +48,11 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
   });
   let finishing = $state.raw<ReadonlySet<string> | null>(null);
   let pending = $state.raw<SurveyPending | null>(null);
+  let repairs = $state.raw<SurveyPending | null>(null);
   // Units esdm.cloud recorded a stage for today (WIB), for the progress view's "hari ini" marks.
   let today = $state.raw<SurveyToday | null>(null);
+  // Repairs accepted today: apart from `today`, since they move no unit forward.
+  let repairsToday = $state.raw<SurveyToday | null>(null);
   // esdm.cloud did not answer and nothing has been shown yet: the progress view says so rather than leave a
   // still skeleton. Any answer clears it; once progress is shown a later miss keeps the last stages instead.
   let progressFailed = $state(false);
@@ -88,10 +91,11 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
   const points = $derived.by(() => {
     const next = sortedPoints.map(source => {
       let point = source;
-      if (!source.cadangan && finishing?.has(source.nomor)) {
+      const repairedStages = source.cadangan ? [] : reportedRepairs(source.findings, repairs?.get(source.nomor), pending?.get(source.nomor));
+      if (!source.cadangan && (repairedStages.length || finishing?.has(source.nomor))) {
         let reported = reportedPoints.get(source);
-        if (!reported) {
-          reported = { ...source, finishingReported: true };
+        if (!reported || (reported.repairedStages ?? []).join() !== repairedStages.join()) {
+          reported = { ...source, finishingReported: true, ...(repairedStages.length && { repairedStages }) };
           reportedPoints.set(source, reported);
         }
         point = reported;
@@ -159,11 +163,13 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
     get progressFailed() { return progressFailed; }, set progressFailed(value: boolean) { progressFailed = value && !progress; },
     get finishing() { return finishing; }, set finishing(value: ReadonlySet<string> | null) { finishing = value; },
     get pending() { return pending; }, set pending(value: SurveyPending | null) { pending = value; },
+    get repairs() { return repairs; }, set repairs(value: SurveyPending | null) { repairs = value; },
     get today() {
       if (!today || !held.length) return today;
       const limits = new Map(held.map(p => [p.nomor, recognized(4, p.findings ?? [], !!p.repair)]));
       return today.filter(entry => entry.stage <= (limits.get(entry.nomor) ?? 4));
     }, set today(value: SurveyToday | null) { today = value; },
+    get repairsToday() { return repairsToday; }, set repairsToday(value: SurveyToday | null) { repairsToday = value; },
     // The report the open point's card confirms with a tick, once the feed holds it; gone when the card closes.
     get reportedReceipt() { return reported && receipt && reported.nomor === selectedNomor ? { stage: reported.stage, receipt } : null; },
     // Still unconfirmed: the feed read before the report landed, so it is worth asking again.

@@ -2,12 +2,14 @@
   import { tick } from 'svelte';
   import type { SurveyState } from '../state/survey.svelte';
   import type { SurveyPoint } from '../../shared/survey/types';
-  import { STAGE_COUNT_LABEL, TODAY_ARROW, workBadgeSvg, type TodayUnit } from '../../shared/survey/progress';
+  import { BUILD_STAGES, FINISHING, STAGE_COUNT_LABEL, TODAY_ARROW, workBadgeSvg, type TodayUnit } from '../../shared/survey/progress';
   // "Hari ini" under the province total: how many steps were recorded today and, on tap, each of them, newest first.
   // A unit dug and poured on one day takes two rows, so the rows are keyed by unit and time, not unit alone.
   // A row opens its unit on the map, as a list row does. Sidebar renders this only when the feed names any.
+  // Repairs of flagged stages come under their own title and never in the chip's count: they move no unit forward
+  // until Admin Survey verifies them. On a day with nothing else the chip counts them, or nothing would open the list.
   // `state` is renamed here: a prop called state would shadow the $state rune this component needs.
-  let { state: survey, list }: { state: SurveyState; list: readonly TodayUnit<SurveyPoint>[] } = $props();
+  let { state: survey, list, repairs = [] }: { state: SurveyState; list: readonly TodayUnit<SurveyPoint>[]; repairs?: readonly TodayUnit<SurveyPoint>[] } = $props();
   let button = $state<HTMLButtonElement>(), panel = $state<HTMLDivElement>();
   let open = $state(false);
   // The Popover API (top layer, light dismiss, Esc) where the phone has it. Older phones get the same panel toggled
@@ -15,6 +17,8 @@
   const native = typeof HTMLElement !== 'undefined' && Object.prototype.hasOwnProperty.call(HTMLElement.prototype, 'popover');
   const day = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   const clock = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const count = $derived(list.length ? `${list.length} hari ini` : `${repairs.length} perbaikan`);
+  const icon = $derived(list.length ? TODAY_ARROW : workBadgeSvg(FINISHING));
   const WIDTH = 340, GUTTER = 12;
   // Under the chip, right edges lined up, kept inside the window. Placed before it shows (beforetoggle), so it never
   // flashes at the corner; the width is the CSS one, since a closed popover has none to measure. Where the room
@@ -49,20 +53,30 @@
 </script>
 <svelte:window onresize={() => { if (isOpen()) place(); }}/>
 {#if native}
-  <button class="today-chip" type="button" bind:this={button} popovertarget="today-pop" aria-label={`${list.length} hari ini, lihat daftar progres`}>{@html TODAY_ARROW}{list.length} hari ini</button>
+  <button class="today-chip" type="button" bind:this={button} popovertarget="today-pop" aria-label={`${count}, lihat daftar hari ini`}>{@html icon}{count}</button>
 {:else}
-  <button class="today-chip" type="button" bind:this={button} aria-expanded={open} aria-controls="today-pop" aria-label={`${list.length} hari ini, lihat daftar progres`} onclick={toggleByHand}>{@html TODAY_ARROW}{list.length} hari ini</button>
+  <button class="today-chip" type="button" bind:this={button} aria-expanded={open} aria-controls="today-pop" aria-label={`${count}, lihat daftar hari ini`} onclick={toggleByHand}>{@html icon}{count}</button>
 {/if}
 <div class="today-pop" id="today-pop" bind:this={panel} {...(native ? { popover: 'auto' } : { hidden: !open })} onbeforetoggle={(event: ToggleEvent) => { if (event.newState === 'open') place(); }}>
-  <p class="today-pop__title">Progres hari ini</p>
-  <p class="today-pop__day">{day} · WIB</p>
+  {#if list.length}
+    <p class="today-pop__title">Progres hari ini</p>
+    <p class="today-pop__day">{day} · WIB</p>
+    {@render rows(list, false)}
+  {/if}
+  {#if repairs.length}
+    <p class="today-pop__title">Perbaikan hari ini</p>
+    {#if !list.length}<p class="today-pop__day">{day} · WIB</p>{/if}
+    {@render rows(repairs, true)}
+  {/if}
+</div>
+{#snippet rows(items: readonly TodayUnit<SurveyPoint>[], repair: boolean)}
   <ul class="today-pop__list">
-    {#each list as item (`${item.unit.nomor}|${item.at}`)}
+    {#each items as item (`${item.unit.nomor}|${item.step}|${item.at}`)}
       <li><button class="today-row" type="button" onclick={() => openPoint(item.unit.nomor)}>
         <time>{clock.format(item.at)}</time>
-        <span class="today-row__badge" aria-hidden="true">{@html workBadgeSvg(item.step)}</span>
-        <span class="today-row__text"><b>{STAGE_COUNT_LABEL[item.step]} · Titik {item.unit.display.code} {item.unit.display.desa || item.unit.display.primary}</b><small>{item.unit.kabupaten} · Kec. {item.unit.display.kecamatan}</small></span>
+        <span class="today-row__badge" aria-hidden="true">{@html workBadgeSvg(repair ? FINISHING : item.step)}</span>
+        <span class="today-row__text"><b>{repair ? `Perbaikan ${BUILD_STAGES[item.step - 1]}` : STAGE_COUNT_LABEL[item.step]} · Titik {item.unit.display.code} {item.unit.display.desa || item.unit.display.primary}</b><small>{item.unit.kabupaten} · Kec. {item.unit.display.kecamatan}</small></span>
       </button></li>
     {/each}
   </ul>
-</div>
+{/snippet}

@@ -19,15 +19,23 @@ export function parseProgress(value: unknown): SurveyProgress {
 // Stages whose /lapangan report esdm.cloud has received and not yet accepted, ascending; a point whose
 // report has been reviewed drops out. Shown in the list only, beside the accepted stage, never on the pins.
 export type SurveyPending = ReadonlyMap<string, readonly number[]>;
-export function parsePending(value: unknown): SurveyPending {
+export function parsePending(value: unknown): SurveyPending { return stageLists(value, 'pending'); }
+// Stages reported again while Admin Survey held the point, waiting or accepted. Unlike `pending` a stage stays
+// here after esdm.cloud accepts it, or the map would ask for work the crew has already sent.
+export function parseRepairs(value: unknown): SurveyPending { return stageLists(value, 'repairs'); }
+function stageLists(value: unknown, key: 'pending' | 'repairs'): SurveyPending {
   const pending = new Map<string, number[]>();
-  const raw = value && typeof value === 'object' ? (value as { pending?: unknown }).pending : null;
+  const raw = value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : null;
   if (!raw || typeof raw !== 'object') return pending;
   for (const [nomor, stages] of Object.entries(raw)) {
     const valid = Array.isArray(stages) ? [...new Set(stages.filter((stage): stage is number => Number.isInteger(stage) && stage >= 1 && stage <= 4))].sort((a, b) => a - b) : [];
     if (valid.length) pending.set(nomor, valid);
   }
   return pending;
+}
+// The flagged stages of a unit that already have such a report; a verified stage is no longer flagged and drops out.
+export function reportedRepairs(findings: readonly number[] | undefined, repairs: readonly number[] | undefined, pending: readonly number[] | undefined): number[] {
+  return (findings ?? []).filter(stage => repairs?.includes(stage) || pending?.includes(stage));
 }
 // Steps esdm.cloud recorded since midnight WIB, one row per action (ms since epoch), as its field history counts
 // reports: a point dug and poured on one day is two rows, so "hari ini" matches the "6 laporan" staff see there.

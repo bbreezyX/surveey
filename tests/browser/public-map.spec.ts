@@ -731,7 +731,7 @@ for (const issue of [{ PerluPerbaikan: 'Lampu mati' }, { TahapTemuan: [2, 3, 4] 
     headers: { 'access-control-allow-origin': '*' }, json: { stages: { [nomor]: 4 }, finishing: [nomor], pending: { [nomor]: [2] } },
   }));
   await page.goto('/?nomor=' + encodeURIComponent(nomor));
-  await expect(page.locator('#popup .reported-repair')).toHaveText('Perbaikan sudah dilaporkan');
+  await expect(page.locator('#popup .reported-repair')).toHaveText('TahapTemuan' in issue ? 'Perbaikan Cor sudah dilaporkan' : 'Perbaikan sudah dilaporkan');
   // Only the stage report on /lapangan says which stage was redone, so a Temuan never opens the finishing form.
   const link = page.locator('#popup .feature-popup__report');
   await expect(link).toHaveCount(1);
@@ -768,4 +768,46 @@ test('reported repairs filter follows the map into a region, opens the point and
   await expect(filter).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: 'Kembali ke semua wilayah' }).click();
   await expect(page.locator('.progress-cell')).not.toHaveCount(1);
+});
+
+test('a repair reported for one stage marks that stage and leaves the others to repair', async ({ page }) => {
+  const nomor = 'KOTA JAMBI-ALAM BARAJO-BAGAN PETE-001';
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.route('**/data/points.geojson*', async route => {
+    const response = await route.fetch(), data = await response.json();
+    data.features.find((feature: { properties: { Nomor: string } }) => feature.properties.Nomor === nomor).properties.TahapTemuan = [1, 2, 3, 4];
+    await route.fulfill({ response, json: data });
+  });
+  await page.route('**/api/public/survey-progress*', route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' }, json: { stages: { [nomor]: 4 }, finishing: [], pending: {}, repairs: { [nomor]: [1] } },
+  }));
+  await page.goto('/?nomor=' + encodeURIComponent(nomor));
+  const cells = page.locator('#popup .feature-popup__stages li');
+  await expect(cells.nth(0)).toHaveClass('is-reported');
+  await expect(cells.nth(0)).toHaveText('Galian perbaikan sudah dilaporkan');
+  await expect(cells.nth(1)).toHaveClass('is-fix');
+  await expect(page.locator('#popup .feature-popup__progress-head strong')).toHaveText('Perbaiki Cor, Tiang, dan Lampu');
+  await expect(page.locator('#popup .reported-repair')).toHaveText('Perbaikan Galian sudah dilaporkan');
+  await expect(page.locator('#popup .feature-popup__report')).toHaveText('Lapor');
+  // One line per cell: the mark must not push a name out on the narrowest phones.
+  for (const cell of await cells.all()) expect(await cell.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+for (const onlyRepairs of [false, true]) test(`today's list keeps repairs apart from new stages${onlyRepairs ? ', and opens when only repairs came in' : ''}`, async ({ page }) => {
+  const built = 'KOTA JAMBI-DANAU TELUK-TANJUNG RADEN-007', fixed = 'KOTA JAMBI-ALAM BARAJO-BAGAN PETE-001';
+  const at = new Date().toISOString();
+  await page.route('**/api/public/survey-progress*', route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' },
+    json: { stages: { [built]: 1, [fixed]: 4 }, todayStages: onlyRepairs ? [] : [{ nomor: built, stage: 1, at }], repairsToday: [{ nomor: fixed, stage: 1, at }] },
+  }));
+  await page.goto('/');
+  await page.locator('.list-mode').getByRole('button', { name: /^Progres/ }).click();
+  const chip = page.locator('button.today-chip');
+  await expect(chip).toHaveText(onlyRepairs ? '1 perbaikan' : '1 hari ini');
+  await chip.click();
+  await expect(page.locator('.today-pop__title')).toHaveText(onlyRepairs ? ['Perbaikan hari ini'] : ['Progres hari ini', 'Perbaikan hari ini']);
+  const row = page.locator('.today-row').last();
+  await expect(row.locator('b')).toHaveText(/^Perbaikan Galian · Titik 001 /);
+  await row.click();
+  await expect(page.locator('#popup .feature-popup__id')).toContainText('Titik 001');
 });

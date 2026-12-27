@@ -43,7 +43,7 @@
   }
   function applyProgress(state: SurveyState, feed: ProgressFeed) {
     if (feed.finishing) state.finishing = feed.finishing;
-    state.progress = feed.stages; state.pending = feed.pending; state.today = feed.today;
+    state.progress = feed.stages; state.pending = feed.pending; state.repairs = feed.repairs; state.today = feed.today; state.repairsToday = feed.repairsToday;
   }
   // A miss before any answer turns the progress view's skeleton into a short message; the state ignores
   // it once stages are shown, so a later miss keeps them.

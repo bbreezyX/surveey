@@ -892,7 +892,7 @@
     }
 }
 
-.feature-popup__stages li:is(.is-done, .is-fix) {
+.feature-popup__stages li:is(.is-done, .is-fix, .is-reported) {
     background: var(--stage-done);
     color: #fff;
     font-weight: 700;
@@ -900,6 +900,13 @@
 
 .feature-popup__stages li.is-fix {
     background: var(--stage-fix);
+}
+
+/* Flagged, and reported again: filled as a finished stage, told apart by the wrench in place of the tick. */
+.feature-popup__stages li.is-reported svg {
+    width: 15px;
+    height: 15px;
+    stroke: none;
 }
 
 /* Built, but not counted until the flagged stage below it is repaired. */

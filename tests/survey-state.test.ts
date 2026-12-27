@@ -305,3 +305,26 @@ it('keeps the construction marker when adding the blue repair badge to cached pi
     expect(pointStyle({ ...reported, cadangan: true }, resolution)).toHaveLength(1);
   }
 });
+
+it('marks only the flagged stages a crew already reported again, and drops the mark once the stage is verified', () => {
+  const data = dataset();
+  const [held, waiting, open] = data.points;
+  held.findings = [1, 2, 3, 4]; waiting.findings = [1, 2]; open.findings = undefined;
+  const state = createSurveyState(data);
+  state.progress = new Map(data.points.map(point => [point.nomor, 4]));
+  state.finishing = new Set();
+  const at = (nomor: string) => state.points.find(point => point.nomor === nomor)!;
+  expect(at(held.nomor).repairedStages).toBeUndefined();
+  state.repairs = new Map([[held.nomor, [1]], [open.nomor, [1]]]);
+  state.pending = new Map([[waiting.nomor, [2]]]);
+  expect([at(held.nomor).repairedStages, at(held.nomor).finishingReported]).toEqual([[1], true]);
+  expect([at(waiting.nomor).repairedStages, at(waiting.nomor).finishingReported]).toEqual([[2], true]);
+  // Nothing is flagged here any more: the point must offer its next report as any other.
+  expect(at(open.nomor)).toBe(open);
+  const same = at(held.nomor);
+  state.repairs = new Map(state.repairs!);
+  expect(at(held.nomor)).toBe(same);
+  state.repairs = new Map([[held.nomor, [1, 2]]]);
+  expect(at(held.nomor).repairedStages).toEqual([1, 2]);
+  expect(state.progress?.get(held.nomor) ?? 0).toBe(0);
+});

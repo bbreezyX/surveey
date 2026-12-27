@@ -8,6 +8,8 @@ export interface SurveyPoint extends PointFlags {
   repair?: string;
   /** Live evidence from ESDM, independent of any outstanding survey findings. */
   finishingReported?: boolean;
+  /** Flagged stages already reported again (reportedRepairs); absent when there is none. */
+  repairedStages?: readonly number[];
   findings?: readonly number[];
   id: string; nomor: string; nama: string; jalur: string; alamat: string;
   keterangan: string; tanggal: string; photo: string; catatan: string;
