@@ -1,7 +1,7 @@
 import { distance, type PointState } from './api';
 import type { MapPoint } from './backdrop';
 
-// esdm.cloud/lapangan reads each published point's coordinates and its Duplikat flag. While the flag is on,
+// energytech.id/lapangan reads each published point's coordinates and its Duplikat flag. While the flag is on,
 // the pin only advises and a crew may report the unit from wherever its stake turns out to be. Once the flag
 // is off, a main-allocation unit's reports are checked against its pin again (and a photo taken within 30 m
 // of another unit's pin goes to that unit). Dropping the flag while the pin is still the old, often shared
@@ -15,12 +15,12 @@ export const JAMBI_BOUNDS = { minLat: -2.9, maxLat: -0.6, minLon: 101.0, maxLon:
 type Placed = Pick<PointState, 'duplikat' | 'status' | 'archived' | 'lat' | 'lon'>;
 
 export function clearsVerificationOnOldPin(before: Placed, after: Placed): boolean {
-  // Belum Ditetapkan and Cadangan units keep esdm.cloud's own pin, and an archived one leaves the map.
+  // Belum Ditetapkan and Cadangan units keep energytech.id's own pin, and an archived one leaves the map.
   if (!before.duplikat || after.duplikat || after.status !== '' || after.archived) return false;
   return distance(before, after) < PIN_MOVED_METERS;
 }
 
-export const OLD_PIN_WARNING = 'Anda belum memindahkan pin. Kalau tanda ini mati, esdm.cloud mengunci laporan lapangan ke pin ini. Pindahkan pin dulu, kecuali posisinya sudah tepat.';
+export const OLD_PIN_WARNING = 'Anda belum memindahkan pin. Kalau tanda ini mati, energytech.id mengunci laporan lapangan ke pin ini. Pindahkan pin dulu, kecuali posisinya sudah tepat.';
 
 export function outsideJambi(lat: number, lon: number): boolean {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;
@@ -31,7 +31,7 @@ export const OUTSIDE_JAMBI_WARNING = 'Koordinat berada di luar wilayah Provinsi 
 
 export interface NearbyConflict { id: string; nomor: string; distance_m: number; stacked: boolean }
 
-// Official active units within 30 m of the edited coordinate: esdm.cloud/lapangan attributes a field photo
+// Official active units within 30 m of the edited coordinate: energytech.id/lapangan attributes a field photo
 // taken within 30 m of another unit's pin to that unit, and <= 8 m is treated as a shared/stacked pin.
 export function nearbyOfficialPoints(
   target: Pick<PointState, 'lat' | 'lon' | 'status' | 'archived'>,

@@ -10,7 +10,7 @@
   } from './verification';
   import Select from './Select.svelte';
   import AddressPicker from './AddressPicker.svelte';
-  // pending: stages reported from esdm.cloud/lapangan and not yet accepted there.
+  // pending: stages reported from energytech.id/lapangan and not yet accepted there.
   let { editor, canPublish = false, stage = 0, pending = null, nearby = [], onReload, onOpenPhotoPane }: {
     editor: PointEditor; canPublish?: boolean; stage?: number; pending?: readonly number[] | null;
     nearby?: readonly MapPoint[]; onReload: () => void; onOpenPhotoPane?: () => void;
@@ -113,7 +113,7 @@
         {#if movedPrefix}
           <p class="pin-warning">
             Pindah desa akan mengubah Nomor otomatis: <strong>{detail.state.nomor}</strong> → <strong>{predictedNomor ?? `${movedPrefix}-…`}</strong>.
-            {#if hasFieldProgress} Unit ini sudah memiliki progres di esdm.cloud — mengubah Nomor dapat memutus pencocokan laporan lapangan.{/if}
+            {#if hasFieldProgress} Unit ini sudah memiliki progres di energytech.id — mengubah Nomor dapat memutus pencocokan laporan lapangan.{/if}
           </p>
         {/if}
       </div>
@@ -134,7 +134,7 @@
         {#if clearsVerificationOnOldPin(detail.state, edit)}<p class="pin-warning">{OLD_PIN_WARNING}</p>{/if}
         {#if nearbyConflicts.length}
           <p class="pin-warning">
-            {#if nearbyConflicts[0].stacked}Pin menumpuk ({formatDistance(nearbyConflicts[0].distance_m)}) dengan <strong>{nearbyConflicts[0].nomor}</strong>{:else}Dekat ({formatDistance(nearbyConflicts[0].distance_m)}) dengan <strong>{nearbyConflicts[0].nomor}</strong>{/if}{#if nearbyConflicts.length > 1} dan {nearbyConflicts.length - 1} titik lain{/if}. Foto lapangan dalam radius 30 m dapat tertukar ke pin terdekat di esdm.cloud.
+            {#if nearbyConflicts[0].stacked}Pin menumpuk ({formatDistance(nearbyConflicts[0].distance_m)}) dengan <strong>{nearbyConflicts[0].nomor}</strong>{:else}Dekat ({formatDistance(nearbyConflicts[0].distance_m)}) dengan <strong>{nearbyConflicts[0].nomor}</strong>{/if}{#if nearbyConflicts.length > 1} dan {nearbyConflicts.length - 1} titik lain{/if}. Foto lapangan dalam radius 30 m dapat tertukar ke pin terdekat di energytech.id.
           </p>
         {/if}
       </div>

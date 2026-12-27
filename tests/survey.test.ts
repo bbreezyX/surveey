@@ -30,12 +30,12 @@ describe('survey evidence and counting', () => {
 
 describe('progress report link', () => {
   it('opens a separate finishing report on the same point, even with reserved characters', () => {
-    expect(finishingReportUrl('TEBO-A B-C&D-001')).toBe('https://www.esdm.cloud/lapangan/finishing?nomor=TEBO-A%20B-C%26D-001');
+    expect(finishingReportUrl('TEBO-A B-C&D-001')).toBe('https://energytech.id/lapangan/finishing?nomor=TEBO-A%20B-C%26D-001');
   });
   it('names the point by its Nomor, spaces and all', () => {
-    expect(progressReportUrl('KERINCI-SIULAK-DUSUN DALAM-001')).toBe('https://www.esdm.cloud/lapangan?nomor=KERINCI-SIULAK-DUSUN%20DALAM-001');
+    expect(progressReportUrl('KERINCI-SIULAK-DUSUN DALAM-001')).toBe('https://energytech.id/lapangan?nomor=KERINCI-SIULAK-DUSUN%20DALAM-001');
   });
-  it('reads back the Nomor esdm.cloud links here with', () => {
+  it('reads back the Nomor energytech.id links here with', () => {
     expect(linkedNomor('?nomor=KERINCI-SIULAK-DUSUN%20DALAM-001')).toBe('KERINCI-SIULAK-DUSUN DALAM-001');
     expect(linkedNomor('?nomor=MUARO+JAMBI-JAMBI+LUAR+KOTA-MENDALO+DARAT-012&x=1')).toBe('MUARO JAMBI-JAMBI LUAR KOTA-MENDALO DARAT-012');
     expect(linkedNomor('?nomor=%20%20')).toBeNull();
@@ -59,7 +59,7 @@ describe('progress report link', () => {
     expect(reportReceipt(1, 2, undefined, [2])).toBe('accepted');
   });
 });
-describe('build progress from esdm.cloud', () => {
+describe('build progress from energytech.id', () => {
   it('keeps whole stages one to four by Nomor and drops the rest', () => {
     const progress = parseProgress({ stages: { 'A-001': 1, 'A-002': 4, 'A-003': 0, 'A-004': 2.5, 'A-005': '3' } });
     expect([...progress]).toEqual([['A-001', 1], ['A-002', 4]]);

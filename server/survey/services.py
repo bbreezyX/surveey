@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 def notify_esdm_sync(publication_id, checksum, reason='', *, retries=2, sleep=time.sleep):
-    """Best-effort POST to esdm.cloud after a publication commits.
+    """Best-effort POST to energytech.id after a publication commits.
 
     Runs on a background thread so a slow or restarting ESDM server never
     blocks or fails Surveey publishing. Retries briefly for transient blips.
@@ -604,8 +604,8 @@ def change_findings(actor, items, stages, reason, resolve):
 def installed_numbers():
     """Get authoritative installation status before taking any database locks."""
     try:
-        request = urllib.request.Request('https://www.esdm.cloud/api/public/survey-progress', headers={
-            'User-Agent': 'SurveyPJUTS/1.0 (+https://survey.esdm.cloud/)', 'Accept': 'application/json',
+        request = urllib.request.Request('https://energytech.id/api/public/survey-progress', headers={
+            'User-Agent': 'SurveyPJUTS/1.0 (+https://survey.energytech.id/)', 'Accept': 'application/json',
         })
         with urllib.request.urlopen(request, timeout=8) as response:
             stages = json.load(response)['stages']

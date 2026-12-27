@@ -12,9 +12,9 @@
 //   origins anyway; offline the pins and boundaries show on a blank basemap.
 // - /admin/. It is a separate Django app behind the same origin, with sessions
 //   and CSRF; a worker in the middle could only break it.
-// - Other esdm.cloud traffic. Only its public build-progress list is kept
+// - Other energytech.id traffic. Only its public build-progress list is kept
 //   (below), so pins still show their stage offline. The Lapor link opens the
-//   esdm.cloud field app, which has its own worker and offline report queue.
+//   energytech.id field app, which has its own worker and offline report queue.
 const VERSION = '__PUTS_VERSION__';
 const PRECACHE = __PUTS_PRECACHE__;
 const SHELL_CACHE = `puts-shell-${VERSION}`;
@@ -22,7 +22,7 @@ const SHELL_CACHE = `puts-shell-${VERSION}`;
 const DATA_CACHE = 'puts-data-v1', MEDIA_CACHE = 'puts-media-v1';
 const DATA = ['/data/points.geojson', '/data/regions.json'];
 // Must match PROGRESS_URL in src/shared/survey/progress.ts.
-const PROGRESS = 'https://www.esdm.cloud/api/public/survey-progress';
+const PROGRESS = 'https://energytech.id/api/public/survey-progress';
 // ~130 KB per photo, so about 8 MB: the photos a crew opened most recently.
 const MEDIA_LIMIT = 60;
 // How long fresh data gets before the stored copy is shown instead. Over a

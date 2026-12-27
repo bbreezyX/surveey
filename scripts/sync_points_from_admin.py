@@ -36,7 +36,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 POINTS = ROOT / 'data' / 'points.geojson'
-MEDIA = 'https://survey.esdm.cloud/media/'
+MEDIA = 'https://survey.energytech.id/media/'
 TEXT = {'Nomor': 'nomor', 'Nama Anggota': 'nama', 'Jalur': 'jalur', 'Alamat': 'alamat', 'Keterangan': 'keterangan',
     'Lokasi Rekapan': 'lokasi_rekapan', 'Catatan': 'catatan', 'Status': 'status'}
 

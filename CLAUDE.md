@@ -2,7 +2,7 @@
 
 ## Current application and deployment
 
-This repository uses Svelte 5, TypeScript, Vite and OpenLayers for the public map and separate admin build. The approved public-map UI is preserved. Admin uses Django, PostgreSQL and private object storage, with password-only approved accounts. Production map is https://survey.esdm.cloud/ and administration is https://survey.esdm.cloud/admin/.
+This repository uses Svelte 5, TypeScript, Vite and OpenLayers for the public map and separate admin build. The approved public-map UI is preserved. Admin uses Django, PostgreSQL and private object storage, with password-only approved accounts. Production map is https://survey.energytech.id/ and administration is https://survey.energytech.id/admin/.
 
 - `npm ci`, `npm run build`, `npm test`: public build and unit checks.
 - `npm run build:admin`: admin type check and build.

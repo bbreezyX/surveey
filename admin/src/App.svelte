@@ -129,10 +129,10 @@
   let sections = $derived(listSections(points));
   let visibleActivePoints = $derived(sections.flatMap(section => section.items).filter(selectable));
   let allPageSelected = $derived(visibleActivePoints.length > 0 && visibleActivePoints.every(point => batchSelected.has(point.id)));
-  // Build stage per Nomor from esdm.cloud, the same feed as the public map's chips. Optional:
-  // a slow or failed esdm.cloud leaves the list as it was. Cadangan units are not built.
+  // Build stage per Nomor from energytech.id, the same feed as the public map's chips. Optional:
+  // a slow or failed energytech.id leaves the list as it was. Cadangan units are not built.
   const stageOf = (nomor: string, cadangan: boolean) => cadangan ? 0 : progress.get(nomor) ?? 0;
-  // Reports a crew sent from esdm.cloud/lapangan that nobody has accepted there yet. Filtered
+  // Reports a crew sent from energytech.id/lapangan that nobody has accepted there yet. Filtered
   // through openPendingStages so already-accepted stages left in the feed do not show as pending.
   let pending = $state.raw<SurveyPending>(new Map());
   const pendingOf = (nomor: string, cadangan: boolean) => {
@@ -450,7 +450,7 @@
       else if (remaining <= 300) idleWarningMinutes = Math.max(1, Math.ceil(remaining / 60));
       else idleWarningMinutes = null;
     }, 15_000);
-    // no-cache: esdm.cloud allows a 60 s browser copy, which hid a stage just accepted there.
+    // no-cache: energytech.id allows a 60 s browser copy, which hid a stage just accepted there.
     fetch(PROGRESS_URL, { credentials: 'omit', cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(v => {
       if (!v?.stages || typeof v.stages !== 'object') return;
       progress = parseProgress(v);
@@ -671,7 +671,7 @@
                 <li><button type="button" class="status-flag status-flag--belum list-overview__flag" aria-pressed={status === 'Belum Ditetapkan'} onclick={() => toggleFlagFilter('Belum Ditetapkan')}><span>Belum Ditetapkan</span><b>{counts.belum}</b></button></li>
                 {#if Object.keys(gaps).length}<li><button type="button" class="status-flag status-flag--urut list-overview__flag" aria-pressed={status === 'urut'} onclick={() => toggleFlagFilter('urut')}><span>Desa Nomor Belum Urut</span><b>{Object.keys(gaps).length}</b></button></li>{/if}
                 {#if missingPhoto}<li><button type="button" class="status-flag status-flag--belum list-overview__flag" aria-pressed={status === 'tanpa_foto'} onclick={() => toggleFlagFilter('tanpa_foto')}><span>Tanpa Foto Survei</span><b>{missingPhoto}</b></button></li>{/if}
-                {#if openPendingNomors.length}<li><button type="button" class="status-flag status-flag--pending list-overview__flag" aria-pressed={pendingOnly} onclick={togglePendingFilter}><span>Laporan Menunggu (esdm.cloud)</span><b>{openPendingNomors.length}</b></button></li>{/if}
+                {#if openPendingNomors.length}<li><button type="button" class="status-flag status-flag--pending list-overview__flag" aria-pressed={pendingOnly} onclick={togglePendingFilter}><span>Laporan Menunggu (energytech.id)</span><b>{openPendingNomors.length}</b></button></li>{/if}
               </ul>
             </div>
             <div class="list-actions">
@@ -731,7 +731,7 @@
                     {/if}
                   </span>
                 </div>
-                {#if !batchMode && tidying === tidyKey}<form class="desa-tidy" onsubmit={event => tidy(event, prefix, group.head.title)}><p class="desa-tidy__note">Nomor aktif menjadi 001, 002, … dan langsung terbit.</p>{#if desaHasFieldProgress(group.items)}<p class="pin-warning desa-tidy__warn">Ada unit di desa ini yang sudah punya progres di esdm.cloud. Mengubah Nomor dapat memengaruhi pencocokan laporan lapangan.</p>{/if}<button type="submit" class="btn-primary" disabled={submitting}>Rapikan</button><button type="button" class="btn-ghost" onclick={() => tidying = ''}>Batal</button></form>{/if}
+                {#if !batchMode && tidying === tidyKey}<form class="desa-tidy" onsubmit={event => tidy(event, prefix, group.head.title)}><p class="desa-tidy__note">Nomor aktif menjadi 001, 002, … dan langsung terbit.</p>{#if desaHasFieldProgress(group.items)}<p class="pin-warning desa-tidy__warn">Ada unit di desa ini yang sudah punya progres di energytech.id. Mengubah Nomor dapat memengaruhi pencocokan laporan lapangan.</p>{/if}<button type="submit" class="btn-primary" disabled={submitting}>Rapikan</button><button type="button" class="btn-ghost" onclick={() => tidying = ''}>Batal</button></form>{/if}
                 {#if !findingMode && gaps[prefix]}<p class="status-flag status-flag--urut atlas-desa__flag">Nomor Belum Urut ({gaps[prefix].map(n => String(n).padStart(3, '0')).join(', ')})</p>{/if}
                 {#if group.head.line}<p class="atlas-desa__note">Rekapan: {group.head.line}</p>{/if}
                 {#if group.shared}<p class="atlas-desa__note">{group.shared}</p>{/if}

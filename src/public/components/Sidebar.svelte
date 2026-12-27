@@ -73,7 +73,7 @@
         ? `${state.count} titik ${STAGE_COUNT_LABEL[state.stageFilter].toLowerCase()}`
         : state.activeRegion
           ? regionTally ? `Progres tahapan pekerjaan ${stageShare(regionTally)}%, ${regionTally.stages[WORK_DONE]} dari ${regionTally.total} titik selesai (${doneShare(regionTally)}%)` : ''
-          : provinceTally ? `Progres tahapan pekerjaan ${stageShare(provinceTally)}%, ${provinceTally.stages[WORK_DONE]} dari ${provinceTally.total} titik selesai (${doneShare(provinceTally)}%)` : state.progressFailed ? '' : 'Memuat progres dari esdm.cloud…'
+          : provinceTally ? `Progres tahapan pekerjaan ${stageShare(provinceTally)}%, ${provinceTally.stages[WORK_DONE]} dari ${provinceTally.total} titik selesai (${doneShare(provinceTally)}%)` : state.progressFailed ? '' : 'Memuat progres dari energytech.id…'
       : state.activeRegion
         ? state.query || state.statusFilter ? summary : ''
         : state.query ? `${state.count} titik cocok di ${new Set(state.visiblePoints.map(point => point.kabupaten)).size} kabupaten` : `${state.count} titik PUTS di ${state.regionNames.length} kabupaten/kota`,
@@ -116,7 +116,7 @@
   // From the empty year's button, focus follows to the tab of the year it opened.
   async function showYear(year: number) { await pickYear(year); sidebar.querySelector<HTMLButtonElement>(`.year-tab[aria-pressed="true"]`)?.focus({ preventScroll: true }); }
   async function collapse() { state.sidebarCollapsed = true; await tick(); document.getElementById('panel-toggle')?.focus({ preventScroll: true }); }
-  // The skeleton comes back while the map asks esdm.cloud again; a second miss brings the message back. The button
+  // The skeleton comes back while the map asks energytech.id again; a second miss brings the message back. The button
   // leaves with its message, so focus moves to the Progres switch instead of falling to the page.
   async function retryProgress() { state.progressFailed = false; onrefresh(); await tick(); if (document.activeElement === document.body) sidebar.querySelector<HTMLButtonElement>('.list-mode [aria-pressed="true"]')?.focus({ preventScroll: true }); }
   // "Perbarui" stays focusable while it works (aria-disabled, not disabled, which would drop focus), and leaves
@@ -241,7 +241,7 @@
           {:else if state.progressFailed}
             <span>Progres belum tersedia</span>
           {:else}
-            <span class="visually-hidden">Memuat progres dari esdm.cloud…</span>
+            <span class="visually-hidden">Memuat progres dari energytech.id…</span>
             <span class="skel skel--pct" aria-hidden="true"></span>
             <span class="skel skel--bar" aria-hidden="true"></span>
           {/if}
@@ -260,6 +260,6 @@
     {:else}<div class="atlas-summary atlas-summary--total"><p class="atlas-total"><b class="atlas-total__num">{state.count}</b><span class="atlas-total__label"><span>Titik PUTS</span><span>di <b>{state.regionNames.length}</b> kabupaten/kota</span></span></p><button id="fit-map" type="button" class="atlas-fit" aria-label="Lihat semua" title="Tampilkan semua titik di peta" onclick={onfit}><Icon name="fit" size={16}/><span>Lihat Semua</span></button></div>{/if}{/if}
   </div>
   <LiveStatus text={liveText}/>
-  <div class="sidebar-scroll" class:is-empty-year={emptyYear} bind:this={scroller} onscroll={syncScroll}><div id="list-data">{#if emptyYear}{#if fallbackYear}<div class="panel-empty year-empty"><svg class="year-empty__map" viewBox="0 0 200 132" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d={emptyOutline}/></svg><p class="panel-empty__title">Data PUTS {state.year} belum tersedia</p><p>Titik akan ditampilkan setelah lokasi ditetapkan.</p><div class="panel-empty__actions"><button type="button" onclick={() => showYear(fallbackYear!)}>Lihat sebaran {fallbackYear}</button></div></div>{:else}<p class="list-empty">Belum ada titik untuk ditampilkan.</p>{/if}{:else if progressView}{#if !state.progress}{#if state.progressFailed}<div class="panel-empty progress-failed" role="status"><p class="panel-empty__title">Gagal memuat progres</p><p>esdm.cloud tidak merespons. Peta tetap berjalan dan mencoba lagi otomatis.</p><div class="panel-empty__actions"><button type="button" onclick={retryProgress}>Coba lagi</button></div></div>{:else}<ProgressSkeleton {state}/>{/if}{:else if state.activeRegion}<WorkList {state} progress={state.progress} openWaiting={state.waitingFirst}/>{:else}<ProgressSummary {state} progress={state.progress} onopen={(name, waiting) => openRegion(name, null, waiting)} todaySteps={today?.steps}/><ProgressGrid {state} progress={state.progress} onopen={name => openRegion(name)} todayIn={today?.byRegion}/>{/if}{:else if !state.activeRegion && !state.query}<RegionGrid {state} onopen={openRegion}/>{:else}<PointList {state}/>{/if}</div></div>
+  <div class="sidebar-scroll" class:is-empty-year={emptyYear} bind:this={scroller} onscroll={syncScroll}><div id="list-data">{#if emptyYear}{#if fallbackYear}<div class="panel-empty year-empty"><svg class="year-empty__map" viewBox="0 0 200 132" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d={emptyOutline}/></svg><p class="panel-empty__title">Data PUTS {state.year} belum tersedia</p><p>Titik akan ditampilkan setelah lokasi ditetapkan.</p><div class="panel-empty__actions"><button type="button" onclick={() => showYear(fallbackYear!)}>Lihat sebaran {fallbackYear}</button></div></div>{:else}<p class="list-empty">Belum ada titik untuk ditampilkan.</p>{/if}{:else if progressView}{#if !state.progress}{#if state.progressFailed}<div class="panel-empty progress-failed" role="status"><p class="panel-empty__title">Gagal memuat progres</p><p>energytech.id tidak merespons. Peta tetap berjalan dan mencoba lagi otomatis.</p><div class="panel-empty__actions"><button type="button" onclick={retryProgress}>Coba lagi</button></div></div>{:else}<ProgressSkeleton {state}/>{/if}{:else if state.activeRegion}<WorkList {state} progress={state.progress} openWaiting={state.waitingFirst}/>{:else}<ProgressSummary {state} progress={state.progress} onopen={(name, waiting) => openRegion(name, null, waiting)} todaySteps={today?.steps}/><ProgressGrid {state} progress={state.progress} onopen={name => openRegion(name)} todayIn={today?.byRegion}/>{/if}{:else if !state.activeRegion && !state.query}<RegionGrid {state} onopen={openRegion}/>{:else}<PointList {state}/>{/if}</div></div>
   <p class="sidebar-footer"><span class="sidebar-footer__title">Survey Lapangan &amp; Pelaksanaan</span><span class="sidebar-footer__meta">{dateLabel ? `s.d. ${dateLabel} · ` : ''}Dinas ESDM Jambi</span>{#if storedLabel}<span class="sidebar-footer__stored" role="status">Data tersimpan {storedLabel} — koneksi lemah atau terputus. <button type="button" onclick={() => { if (!refreshing) onrefresh(); }} aria-disabled={refreshing}>{refreshing ? 'Memperbarui…' : 'Perbarui'}</button></span>{/if}</p>
 </aside>

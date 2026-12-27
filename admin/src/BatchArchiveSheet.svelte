@@ -125,7 +125,7 @@
           {/if}
           {#if fieldProgressCount}
             <p class="pin-warning">
-              <strong>{fieldProgressCount} titik terpilih</strong> sudah memiliki progres atau laporan menunggu di esdm.cloud. Mengarsipkan titik akan mengeluarkannya dari peta publik.
+              <strong>{fieldProgressCount} titik terpilih</strong> sudah memiliki progres atau laporan menunggu di energytech.id. Mengarsipkan titik akan mengeluarkannya dari peta publik.
             </p>
           {/if}
           {#if impact.withDrafts}

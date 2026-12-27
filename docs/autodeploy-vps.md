@@ -1,5 +1,7 @@
 # Autodeploy Surveey ke VPS
 
+> **27 Desember 2026**. Peta dan admin memakai https://survey.energytech.id melalui Cloudflare Tunnel ke HTTP lokal 127.0.0.1:18445. Listener TLS lama tetap tersedia pada 18444. Gunakan https://energytech.id untuk tautan Lapor, progres, dan webhook ESDM_SYNC_URL dengan path yang sama.
+
 Untuk melanjutkan dari perangkat baru, mulai dari
 [handoff Railway–VPS](railway-vps-handoff.md) dan [panduan Mac](mac-operations.md).
 Credential CI yang sudah tersimpan tidak perlu dipindahkan ke Mac.

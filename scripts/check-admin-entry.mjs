@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-const origin = new URL(process.argv[2] ?? 'https://survey.esdm.cloud').origin;
+const origin = new URL(process.argv[2] ?? 'https://survey.energytech.id').origin;
 const get = (path, options = {}) => fetch(`${origin}${path}`, { ...options, signal: AbortSignal.timeout(20_000) });
 const entry = await get('/admin', { redirect: 'manual' });
 assert.equal(entry.status, 308, 'The bare /admin entry must redirect instead of returning an empty page');

@@ -11,7 +11,7 @@ const googleKey = !!(process.env.VITE_GOOGLE_MAPS_KEY || loadEnv('production', p
 // accessible point names and made these tests time out when a crew built a unit.
 // Tests of progress itself register their own, later route with explicit stages.
 test.beforeEach(async ({ page }) => {
-  await page.route('https://www.esdm.cloud/api/public/survey-progress', route => route.fulfill({
+  await page.route('https://energytech.id/api/public/survey-progress', route => route.fulfill({
     headers: { 'access-control-allow-origin': '*' }, json: { stages: {}, pending: {} },
   }));
 });
@@ -59,15 +59,15 @@ test('retains the original layer switches, symbols, grouping and basemap capsule
   await expect(page.getByRole('searchbox')).toHaveValue(''); await expect(page.locator('.atlas-cell')).toHaveCount(10);
 });
 
-test('shows a stage reported on esdm.cloud/lapangan when the reader returns, without a hard refresh', async ({ page }) => {
+test('shows a stage reported on energytech.id/lapangan when the reader returns, without a hard refresh', async ({ page }) => {
   let stage = 1, nomor = '';
   // Playwright routing turns the HTTP cache off and Chrome adds the cache header below what routing sees,
-  // so the fetch's own cache mode is what proves esdm.cloud's 60 s browser copy is skipped.
+  // so the fetch's own cache mode is what proves energytech.id's 60 s browser copy is skipped.
   await page.addInitScript(() => {
     const seen: (string | undefined)[] = (window as Window & { progressCache?: typeof seen }).progressCache = [], original = window.fetch;
     window.fetch = (input, init) => { if (String(input).includes('/api/public/survey-progress')) seen.push(init?.cache); return original(input, init); };
   });
-  await page.route('https://www.esdm.cloud/api/public/survey-progress', route => {
+  await page.route('https://energytech.id/api/public/survey-progress', route => {
     return route.fulfill({ headers: { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=60' }, json: { stages: { [nomor]: stage } } });
   });
   await page.goto('/'); await expect(page.locator('.atlas-total__num')).toHaveText('500');
@@ -89,7 +89,7 @@ test('shows a stage reported on esdm.cloud/lapangan when the reader returns, wit
 
 test('counts build stages in the progress view and lists a kabupaten by the report due next', async ({ page }) => {
   let feed: { stages: Record<string, number>; pending: Record<string, number[]> } = { stages: {}, pending: {} };
-  await page.route('https://www.esdm.cloud/api/public/survey-progress', route => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: feed }));
+  await page.route('https://energytech.id/api/public/survey-progress', route => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: feed }));
   await page.goto('/'); await expect(page.locator('.atlas-total__num')).toHaveText('500');
   await page.getByRole('searchbox').fill('TANJUNG RADEN-007');
   const nomor = (await page.locator('.atlas-pt').getAttribute('data-item-id'))!;
@@ -103,7 +103,7 @@ test('counts build stages in the progress view and lists a kabupaten by the repo
   const tiang = page.locator('details.work-group', { hasText: 'Lapor Tiang' });
   await tiang.locator('summary').click();
   await expect(tiang.getByRole('link', { name: /Tindak Lanjut titik/ })).toHaveCount(0);
-  await expect(tiang.getByRole('link', { name: /^Lapor progres titik/ })).toHaveAttribute('href', `https://www.esdm.cloud/lapangan?nomor=${encodeURIComponent(nomor)}`);
+  await expect(tiang.getByRole('link', { name: /^Lapor progres titik/ })).toHaveAttribute('href', `https://energytech.id/lapangan?nomor=${encodeURIComponent(nomor)}`);
   // Every visit opens on Sebaran, whatever view was used last.
   await page.reload();
   await expect(page.getByRole('button', { name: /^Sebaran/ })).toHaveAttribute('aria-pressed', 'true');
@@ -228,7 +228,7 @@ test('fits a plain detail on a short phone and keeps the pole clear once progres
   // 360x645 is a common Android viewport with Chrome's bars showing. The progress answer is held back until the
   // card is open, so the card grows after the map has already panned the pole under it.
   let release = () => {}; const held = new Promise<void>(resolve => { release = resolve; });
-  await page.route('https://www.esdm.cloud/api/public/survey-progress', async route => {
+  await page.route('https://energytech.id/api/public/survey-progress', async route => {
     await held; return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { stages: { 'KOTA JAMBI-DANAU TELUK-TANJUNG RADEN-007': 1 } } });
   });
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.setViewportSize({ width: 360, height: 645 });
@@ -537,7 +537,7 @@ test('shows pending stages in popup, keeps Tiang reportable as Lapor Lampu, and 
   const jambi = 'KOTA JAMBI-DANAU TELUK-TANJUNG RADEN-007';
   const jambiTiang = 'KOTA JAMBI-ALAM BARAJO-KENALI BESAR-002';
   const batanghari = 'BATANG HARI-PEMAYUNG-TURE-001';
-  await page.route('https://www.esdm.cloud/api/public/survey-progress', route => route.fulfill({
+  await page.route('https://energytech.id/api/public/survey-progress', route => route.fulfill({
     headers: { 'access-control-allow-origin': '*' },
     json: {
       stages: { [jambi]: 1, [jambiTiang]: 3 },
@@ -575,9 +575,9 @@ test('shows pending stages in popup, keeps Tiang reportable as Lapor Lampu, and 
   await expect(lampGroup.locator('.work-row__lapor').first()).toBeVisible();
 });
 
-test('does not re-download points.geojson during background polls when esdm.cloud progress fails', async ({ page }) => {
+test('does not re-download points.geojson during background polls when energytech.id progress fails', async ({ page }) => {
   let pointGets = 0;
-  await page.route('https://www.esdm.cloud/api/public/survey-progress*', route => route.abort('failed'));
+  await page.route('https://energytech.id/api/public/survey-progress*', route => route.abort('failed'));
   page.on('request', request => {
     if (request.method() === 'GET' && new URL(request.url()).pathname === '/data/points.geojson') pointGets++;
   });
@@ -597,7 +597,7 @@ test('navigates to the reported unit when clicking today rows or the last-report
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const reported = 'KOTA JAMBI-DANAU TELUK-TANJUNG RADEN-007';
   const installed = 'KOTA JAMBI-ALAM BARAJO-KENALI BESAR-002';
-  await page.route('https://www.esdm.cloud/api/public/survey-progress*', route => route.fulfill({
+  await page.route('https://energytech.id/api/public/survey-progress*', route => route.fulfill({
     headers: { 'access-control-allow-origin': '*' },
     json: {
       stages: { [reported]: 1, [installed]: 4 },
@@ -640,7 +640,7 @@ test('scrolls the mobile work list directly to Menunggu Diperiksa when opened fr
   const cor = 'TANJUNG JABUNG TIMUR-KUALA JAMBI-TELUK MAJELIS-002';
   const tiang = 'TANJUNG JABUNG TIMUR-KUALA JAMBI-TELUK MAJELIS-003';
   const done = 'TANJUNG JABUNG TIMUR-KUALA JAMBI-TELUK MAJELIS-004';
-  await page.route('https://www.esdm.cloud/api/public/survey-progress*', route => route.fulfill({
+  await page.route('https://energytech.id/api/public/survey-progress*', route => route.fulfill({
     headers: { 'access-control-allow-origin': '*' },
     json: {
       stages: { [galian]: 1, [cor]: 2, [tiang]: 3, [done]: 4, [waiting]: 2 },
@@ -714,7 +714,7 @@ test('Tindak Lanjut replaces Lapor on a completed point that needs repair and li
   await page.goto('/?nomor=' + encodeURIComponent(nomor) + '&finishing=1');
   const link = page.getByRole('link', { name: /Tindak Lanjut titik/ });
   await expect(link).toHaveText('Tindak Lanjut');
-  await expect(link).toHaveAttribute('href', 'https://www.esdm.cloud/lapangan/finishing?nomor=' + encodeURIComponent(nomor));
+  await expect(link).toHaveAttribute('href', 'https://energytech.id/lapangan/finishing?nomor=' + encodeURIComponent(nomor));
   await expect(link).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('link', { name: 'Lapor progres titik ini' })).toHaveCount(0);
   await expect(page.locator('.feature-popup__actions a')).toHaveCount(2);
@@ -757,10 +757,10 @@ for (const issue of [{ PerluPerbaikan: 'Lampu mati' }, { TahapTemuan: [2, 3, 4] 
   const link = page.locator('#popup .feature-popup__report');
   await expect(link).toHaveCount(1);
   await expect(link).toHaveText('TahapTemuan' in issue ? 'Lapor' : 'Lapor Lagi');
-  await expect(link).toHaveAttribute('href', 'https://www.esdm.cloud/lapangan' + ('TahapTemuan' in issue ? '' : '/finishing') + '?nomor=' + encodeURIComponent(nomor));
+  await expect(link).toHaveAttribute('href', 'https://energytech.id/lapangan' + ('TahapTemuan' in issue ? '' : '/finishing') + '?nomor=' + encodeURIComponent(nomor));
   await expect(page.locator('#popup .feature-popup__pending')).toHaveCount('TahapTemuan' in issue ? 1 : 0);
   const history = page.locator('#popup .feature-popup__progress');
-  await expect(history).toHaveAttribute('href', 'https://www.esdm.cloud/lapangan?nomor=' + encodeURIComponent(nomor));
+  await expect(history).toHaveAttribute('href', 'https://energytech.id/lapangan?nomor=' + encodeURIComponent(nomor));
   await expect(history).toHaveAttribute('target', '_blank');
 });
 

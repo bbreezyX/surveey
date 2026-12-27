@@ -1,13 +1,11 @@
 # Imported only by the separate Surveey Caddy process, never Niskala's Caddy.
-https://survey.esdm.cloud:18444 {
-    bind 127.0.0.1
-    tls /srv/surveey/tls/production-origin.crt /srv/surveey/tls/production-origin.key
+(survey_app) {
     root * /srv/surveey/static
     encode zstd gzip
 
     # Only this loopback origin consumes Cloudflare's overwritten visitor scheme.
     @visitor_http header X-Forwarded-Proto http
-    redir @visitor_http https://survey.esdm.cloud{uri} 308
+    redir @visitor_http https://survey.energytech.id{uri} 308
 
     header / Cache-Control "no-cache, must-revalidate"
     header /index.html Cache-Control "no-cache, must-revalidate"
@@ -24,7 +22,7 @@ https://survey.esdm.cloud:18444 {
 
     @public not path /admin /admin/*
     header @public {
-        Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https://tile.googleapis.com https://*.google.com https://*.gstatic.com https://services.arcgisonline.com; connect-src 'self' https://tile.googleapis.com https://*.google.com https://www.esdm.cloud; frame-ancestors 'self'; form-action 'self'"
+        Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https://tile.googleapis.com https://*.google.com https://*.gstatic.com https://services.arcgisonline.com; connect-src 'self' https://tile.googleapis.com https://*.google.com https://energytech.id; frame-ancestors 'self'; form-action 'self'"
         Strict-Transport-Security "max-age=31536000"
         Permissions-Policy "camera=(), microphone=(), geolocation=(self), payment=(), usb=(), browsing-topics=()"
         Cross-Origin-Opener-Policy same-origin
@@ -43,6 +41,7 @@ https://survey.esdm.cloud:18444 {
         }
         reverse_proxy https://127.0.0.1:18490 {
             header_up Host {http.request.host}
+            header_up X-Forwarded-Proto https
             transport http {
                 tls_server_name surveey.localhost
                 tls_trust_pool file /srv/surveey/tls/preview.crt
@@ -53,6 +52,7 @@ https://survey.esdm.cloud:18444 {
     handle @delivery {
         reverse_proxy https://127.0.0.1:18492 {
             header_up Host {http.request.host}
+            header_up X-Forwarded-Proto https
             transport http {
                 tls_server_name surveey.localhost
                 tls_trust_pool file /srv/surveey/tls/preview.crt
@@ -64,4 +64,16 @@ https://survey.esdm.cloud:18444 {
             precompressed br
         }
     }
+}
+
+# Cloudflare Tunnel terminates the public TLS connection. Only the local connector can reach this port.
+http://survey.energytech.id:18445 {
+    bind 127.0.0.1
+    import survey_app
+}
+
+https://survey.esdm.cloud:18444 {
+    bind 127.0.0.1
+    tls /srv/surveey/tls/production-origin.crt /srv/surveey/tls/production-origin.key
+    import survey_app
 }

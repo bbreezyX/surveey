@@ -20,7 +20,7 @@ export const test = base.extend<{ imagery: Imagery }>({
       if (imagery.hold && (!imagery.slowProvider || imagery.slowProvider === url.origin)) await new Promise<void>(resolve => { held.push(resolve); });
       await route.fulfill({ headers: cors, contentType: 'image/png', body: tile });
     });
-    await page.route('https://www.esdm.cloud/api/public/survey-progress', route => route.fulfill({ headers: cors, json: [] }));
+    await page.route('https://energytech.id/api/public/survey-progress', route => route.fulfill({ headers: cors, json: [] }));
     try { await use(imagery); }
     finally { imagery.release(); await page.unrouteAll({ behavior: 'wait' }); }
   }, { auto: true }],

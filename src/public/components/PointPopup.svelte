@@ -9,9 +9,9 @@
   import { regionKey } from '../data/regions';
   import Shape from './Shape.svelte';
   import Icon from './Icon.svelte';
-  // stage is null until esdm.cloud has answered, so a slow or failed fetch shows nothing rather than "Belum Dimulai".
-  // pending: open stages reported on esdm.cloud/lapangan awaiting review, so crews see reports already in flight.
-  // reported: the stage a crew just sent from esdm.cloud/lapangan, set only once the feed holds that report.
+  // stage is null until energytech.id has answered, so a slow or failed fetch shows nothing rather than "Belum Dimulai".
+  // pending: open stages reported on energytech.id/lapangan awaiting review, so crews see reports already in flight.
+  // reported: the stage a crew just sent from energytech.id/lapangan, set only once the feed holds that report.
   // points: the state's points, not dataset.points, so the inset's dots drop a verification mark the pins dropped.
   let { point, points, dataset, progressFailed = false, stage = null, pending = null, reported = null }: { progressFailed?: boolean; point: SurveyPoint; points: readonly SurveyPoint[]; dataset: SurveyDataset; stage?: number | null; pending?: readonly number[] | null; reported?: { stage: number; receipt: ReportReceipt } | null } = $props();
   // Tick, exclamation and pause: status never rests on colour alone.
@@ -24,7 +24,7 @@
   // Under a Temuan the flagged stages were accepted once, so new photos of them wait from the counted stage on.
   const openPending = $derived(stage !== null ? openPendingStages(findings.length ? countedStage : stage, pending) : []);
   // Flagged stages the crew has reported again. They stay out of the count until Admin Survey verifies them, but
-  // the card must not ask for them a second time: Galian 010 and 019 stayed red the moment esdm.cloud accepted them.
+  // the card must not ask for them a second time: Galian 010 and 019 stayed red the moment energytech.id accepted them.
   const repaired = $derived(point.repairedStages ?? []);
   const openIssue = $derived(!!point.repair || findings.length > 0);
   // One bar for every unit, with or without a Temuan, so the same colour and word mean the same thing everywhere.
@@ -68,7 +68,7 @@
   {#if kind}<div class={`feature-popup__note feature-popup__note--${kind}`} role="note"><span class="feature-popup__note-mark" aria-hidden="true">{kind === 'belum' ? '?' : kind === 'duplikat' ? '!' : ''}</span><p><strong class="feature-popup__note-title">{STATUS_LABEL[kind].legend}</strong> {note}</p></div>{/if}
   <div class="feature-popup__body">
     {#if reported}
-      <!-- Back from reporting: the ring and tick draw once, as on esdm.cloud's own "Laporan Terkirim" screen. It leads
+      <!-- Back from reporting: the ring and tick draw once, as on energytech.id's own "Laporan Terkirim" screen. It leads
            the card: lower down, short phones (320x568) hid it under the pinned action row until the card was scrolled. -->
       <p class="feature-popup__reported" role="status">
         <svg class="feature-popup__reported-mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><circle class="feature-popup__reported-disc" cx="14" cy="14" r="12"/><circle class="feature-popup__reported-ring" cx="14" cy="14" r="12" pathLength="1"/><path class="feature-popup__reported-tick" d="M8.8 14.4 12.4 17.9 19.4 10.6" pathLength="1"/></svg>
@@ -84,11 +84,11 @@
       {/each}
     </dl>
     {#if stage !== null || openIssue}
-      <!-- The whole block opens the point on esdm.cloud/lapangan, which lists its stages and every report
+      <!-- The whole block opens the point on energytech.id/lapangan, which lists its stages and every report
            behind them, so a reader who wonders "since when?" reaches the evidence in one tap. One number only:
            "Progres fisik 4/4" beside "Progres 1/4" read as a contradiction. A flagged or held cell already
            says the stage was built. -->
-      <a class="feature-popup__progress" class:is-complete={complete} class:has-issue={openIssue} href={progressReportUrl(point.nomor)} target="_blank" rel="noopener" title="Buka riwayat tahap titik ini di esdm.cloud">
+      <a class="feature-popup__progress" class:is-complete={complete} class:has-issue={openIssue} href={progressReportUrl(point.nomor)} target="_blank" rel="noopener" title="Buka riwayat tahap titik ini di energytech.id">
         <p class="feature-popup__progress-head"><strong>{headline}</strong>{#if stage !== null}<span class="feature-popup__progress-count" aria-hidden="true">{countedStage}/{BUILD_STAGES.length}</span><span class="visually-hidden">, {countedStage} dari {BUILD_STAGES.length} tahap selesai</span>{/if}<span class="feature-popup__progress-go" aria-hidden="true"></span></p>
         <ol class="feature-popup__stages">
           {#each steps as step (step.name)}
