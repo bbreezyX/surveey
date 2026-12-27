@@ -684,9 +684,30 @@ test('scrolls the mobile work list directly to Menunggu Diperiksa when opened fr
   }).toBe(true);
 });
 
-test('Tindak Lanjut replaces Lapor on a completed point and links to that point', async ({ page }) => {
+test('a completed point with nothing to repair offers no Tindak Lanjut', async ({ page }) => {
+  const nomor = 'TANJUNG JABUNG BARAT-BRAM ITAM-KEMUNING-017';
+  await page.route('**/data/points.geojson*', async route => {
+    const response = await route.fetch(), data = await response.json();
+    Object.assign(data.features.find((feature: { properties: { Nomor: string } }) => feature.properties.Nomor === nomor).properties, { PerluPerbaikan: '', TahapTemuan: [] });
+    await route.fulfill({ response, json: data });
+  });
+  await page.route('**/api/public/survey-progress*', route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' }, json: { stages: { [nomor]: 4 }, finishing: [] },
+  }));
+  await page.goto('/?nomor=' + encodeURIComponent(nomor));
+  await expect(page.locator('#popup .feature-popup__progress.is-complete')).toBeVisible();
+  await expect(page.locator('#popup .feature-popup__report')).toHaveCount(0);
+  await expect(page.locator('#popup .feature-popup__actions a')).toHaveCount(1);
+});
+
+test('Tindak Lanjut replaces Lapor on a completed point that needs repair and links to that point', async ({ page }) => {
   const nomor = 'TEBO-TEBO TENGAH-MANGUN JAYO-003';
   await page.setViewportSize({ width: 360, height: 640 });
+  await page.route('**/data/points.geojson*', async route => {
+    const response = await route.fetch(), data = await response.json();
+    Object.assign(data.features.find((feature: { properties: { Nomor: string } }) => feature.properties.Nomor === nomor).properties, { PerluPerbaikan: 'Lampu mati', TahapTemuan: [] });
+    await route.fulfill({ response, json: data });
+  });
   await page.route('**/api/public/survey-progress*', route => route.fulfill({
     headers: { 'access-control-allow-origin': '*' }, json: { stages: { [nomor]: 4 }, finishing: [] },
   }));
