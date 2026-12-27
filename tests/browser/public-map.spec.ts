@@ -720,7 +720,7 @@ test('only Google Maps fills the action row after Tindak Lanjut is submitted', a
   })).toBeLessThanOrEqual(1);
 });
 
-for (const issue of [{ PerluPerbaikan: 'Lampu mati' }, { TahapTemuan: [2, 3, 4] }]) test(`Lapor Lagi stays after Tindak Lanjut while ${Object.keys(issue)[0]} is open`, async ({ page }) => {
+for (const issue of [{ PerluPerbaikan: 'Lampu mati' }, { TahapTemuan: [2, 3, 4] }]) test(`reporting stays open after Tindak Lanjut while ${Object.keys(issue)[0]} is open`, async ({ page }) => {
   const nomor = 'KOTA JAMBI-ALAM BARAJO-BAGAN PETE-001';
   await page.route('**/data/points.geojson*', async route => {
     const response = await route.fetch(), data = await response.json();
@@ -732,8 +732,11 @@ for (const issue of [{ PerluPerbaikan: 'Lampu mati' }, { TahapTemuan: [2, 3, 4] 
   }));
   await page.goto('/?nomor=' + encodeURIComponent(nomor));
   await expect(page.locator('#popup .reported-repair')).toHaveText('Perbaikan sudah dilaporkan');
-  const link = page.getByRole('link', { name: /Lapor Lagi titik/ });
-  await expect(link).toHaveAttribute('href', 'https://www.esdm.cloud/lapangan/finishing?nomor=' + encodeURIComponent(nomor));
+  // Only the stage report on /lapangan says which stage was redone, so a Temuan never opens the finishing form.
+  const link = page.locator('#popup .feature-popup__report');
+  await expect(link).toHaveCount(1);
+  await expect(link).toHaveText('TahapTemuan' in issue ? 'Lapor' : 'Lapor Lagi');
+  await expect(link).toHaveAttribute('href', 'https://www.esdm.cloud/lapangan' + ('TahapTemuan' in issue ? '' : '/finishing') + '?nomor=' + encodeURIComponent(nomor));
   await expect(page.locator('#popup .feature-popup__pending')).toHaveCount('TahapTemuan' in issue ? 1 : 0);
   const history = page.locator('#popup .feature-popup__progress');
   await expect(history).toHaveAttribute('href', 'https://www.esdm.cloud/lapangan?nomor=' + encodeURIComponent(nomor));

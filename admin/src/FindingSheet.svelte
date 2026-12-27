@@ -4,7 +4,7 @@
   import type { PointRow } from './api';
   import { BUILD_STAGES, type SurveyProgress } from '../../src/shared/survey/progress';
   import type { BatchArchiveItem } from './batch-archive';
-  import { FINDING_LIMIT, recognized, type Findings } from './findings';
+  import { FINDING_LIMIT, flaggedStages, recognized, remainingStages, type Findings } from './findings';
 
   let { repairMode, repairs, repairKind = $bindable(), items, points, findings, busy, error, resolve, progress, ready, limitHit, onClose, onList, onSwitch, onRemove, onSubmit }: {
     repairMode: boolean; repairs: Repairs; repairKind: string; items: BatchArchiveItem[]; points: PointRow[]; findings: Findings; busy: boolean; error: string; resolve: boolean;
@@ -29,6 +29,9 @@
   let reason = $state('');
   let first = $derived(Math.min(...stages));
   let count = $derived(Object.keys(repairMode ? repairs : findings).length);
+  let flagged = $derived(resolve && !repairMode ? flaggedStages(items.map(item => item.id), findings) : []);
+  // Adding a point can take a ticked stage off the list; it must not be sent unseen.
+  let chosen = $derived(resolve ? flagged.filter(s => stages.includes(s)) : stages);
   let noteRequired = $derived(!repairMode || resolve || repairKind === 'Lainnya');
 </script>
 
@@ -37,7 +40,7 @@
   <button type="button" class="btn-ghost" disabled={busy} onclick={onClose}>Tutup</button>
 </div>
 {#if error}<p class="notice-error edit-notice" role="alert">{error}</p>{/if}
-<form class="edit-form" onsubmit={e => { e.preventDefault(); onSubmit(stages, reason.trim()); }}>
+<form class="edit-form" onsubmit={e => { e.preventDefault(); onSubmit(chosen, reason.trim()); }}>
   <div class="edit-scroll">
     <div class="modes">
       <button type="button" aria-pressed={!resolve} disabled={busy || items.length > 0} onclick={() => resolve && onSwitch()}>{repairMode ? 'Tandai kerusakan' : 'Tandai temuan'}</button>
@@ -68,8 +71,17 @@
           {/each}
         </div>
       </fieldset>
+    {:else if resolve && items.length}
+      <fieldset disabled={busy}>
+        <legend>Tahap yang sudah diperbaiki</legend>
+        {#if flagged.length}<div class="choices">
+          {#each flagged as stage (stage)}
+            <label><input type="checkbox" value={stage} bind:group={stages}/>{BUILD_STAGES[stage - 1]}</label>
+          {/each}
+        </div>{:else}<p class="hint">Titik yang dipilih tidak punya tahap temuan yang sama. Verifikasi titik tersebut secara terpisah.</p>{/if}
+      </fieldset>
     {:else if resolve}
-      <p class="hint">Pilih titik yang perbaikannya sudah diverifikasi. Semua tahap yang ditahan di titik tersebut akan dihitung kembali sesuai progres fisik.</p>
+      <p class="hint">Pilih titik yang perbaikannya sudah diperiksa, lalu pilih tahapnya. Tahap lain tetap ditahan.</p>
     {/if}
     {#if items.length}
       <label class="field">{resolve ? 'Catatan verifikasi' : repairMode ? 'Catatan internal' : 'Catatan temuan'}{noteRequired ? ' *' : ' (opsional)'}
@@ -80,14 +92,14 @@
     {#if limitHit}<p role="alert">Batas {FINDING_LIMIT} titik tercapai. Periksa pilihan sebelum menyimpan.</p>{/if}
     {#each items as item (item.id)}
       {@const physical = progress.get(item.nomor) ?? 0}
-      {@const accepted = recognized(physical, repairMode || resolve ? findings[item.id]?.stages ?? [] : stages, repairMode ? !resolve : !!repairs[item.id])}
+      {@const accepted = recognized(physical, repairMode || resolve ? remainingStages(findings[item.id], chosen) : stages, repairMode ? !resolve : !!repairs[item.id])}
       <div class="chosen">
         <div><b>{item.nomor}</b>
           {#if repairMode}
             {#if resolve}<p>{repairs[item.id]?.kind}{repairs[item.id]?.note ? ' · ' + repairs[item.id].note : ''}</p>{/if}
             {#if ready}<small>Fisik {physical}/4 · Progres setelah disimpan {accepted}/4</small>{/if}
           {:else if resolve}<p>{findings[item.id]?.reason}</p>{/if}
-          {#if ready && !repairMode}<small>Fisik {physical}/4 · {resolve ? 'Diakui sekarang' : 'Diakui setelah ditandai'} {accepted}/4</small>{/if}
+          {#if ready && !repairMode}<small>Fisik {physical}/4 · {resolve ? 'Diakui setelah diverifikasi' : 'Diakui setelah ditandai'} {accepted}/4</small>{/if}
         </div>
         <button type="button" disabled={busy} aria-label={'Lepas ' + item.nomor} onclick={() => onRemove(item.id)}>×</button>
       </div>
@@ -109,7 +121,7 @@
   </div>
   <div class="edit-foot">
     <p>{repairMode ? 'Perbaikan menahan tahap Lampu.' : resolve ? 'Verifikasi tercatat di Audit.' : 'Progres fisik tetap tersimpan.'}</p>
-    <div class="edit-foot__actions"><button type="submit" class="btn-primary" class:repair-submit={repairMode} disabled={busy || !items.length || (noteRequired && !reason.trim()) || (!resolve && (repairMode ? !repairKind : !stages.length))}>
+    <div class="edit-foot__actions"><button type="submit" class="btn-primary" class:repair-submit={repairMode} disabled={busy || !items.length || (noteRequired && !reason.trim()) || (repairMode ? !resolve && !repairKind : !chosen.length)}>
       {busy ? 'Mohon tunggu…' : repairMode ? (resolve ? 'Selesaikan perbaikan' : 'Tandai Perlu Perbaikan') : resolve ? 'Verifikasi perbaikan' : 'Tandai temuan'} ({items.length})
     </button></div>
   </div>

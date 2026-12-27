@@ -15,6 +15,15 @@ export interface Finding { id: number; stages: number[]; reason: string }
 export type Findings = Record<string, Finding>;
 export interface Unit { id: string; nomor: string }
 
+/** Stages flagged on every one of these points: the only ones a single verification can cover for all of them. */
+export function flaggedStages(ids: readonly string[], findings: Findings): number[] {
+  const [first, ...rest] = ids.map(id => findings[id]?.stages ?? []);
+  return (first ?? []).filter(stage => rest.every(stages => stages.includes(stage)));
+}
+/** What stays held once `verified` is saved. */
+export const remainingStages = (finding: Finding | undefined, verified: readonly number[]) =>
+  (finding?.stages ?? []).filter(stage => !verified.includes(stage));
+
 export function recap(units: Unit[], progress: SurveyProgress, findings: Findings, repairs: Repairs = {}) {
   const rows = BUILD_STAGES.map(name => ({ name, physical: 0, held: 0, accepted: 0 }));
   let flagged = 0;

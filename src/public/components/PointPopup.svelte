@@ -97,14 +97,16 @@
     <div class="feature-popup__rule"></div>
   </div>
   <!-- Wait for progress before offering a report. Submitted repair evidence leaves only directions,
-       unless admin still has a Temuan or Perlu Perbaikan open: then the crew can send evidence again. -->
+       unless admin still has a Temuan or Perlu Perbaikan open: then the crew can send evidence again.
+       A Temuan names stages, and only /lapangan's report says which one was redone and can be accepted or
+       rejected; the finishing form stores photos without a stage, so its reports left all four cells red. -->
   <div class="feature-popup__actions">
     {#if !point.belum}<a class="feature-popup__route" href={googleMapsUrl(point)} target="_blank" rel="noopener noreferrer" title="Buka titik ini di Google Maps; rute bisa dimulai dari sana"><span class="feature-popup__route-icon"><Icon name="route" size={18}/></span><span class="feature-popup__route-text"><strong>Google Maps</strong></span><span class="feature-popup__route-ext"><Icon name="external" size={12}/></span></a>{/if}
-    {#if installed && (!finishing || openIssue)}
+    {#if installed && !findings.length && (!finishing || openIssue)}
       <a class="feature-popup__report feature-popup__repair" href={finishingReportUrl(point.nomor)} title="Kirim foto hasil finishing" aria-label={`${finishing ? 'Lapor Lagi' : 'Tindak Lanjut'} titik ${point.display.code}`}>
         <Icon name="camera" size={16}/><span>{finishing ? 'Lapor Lagi' : 'Tindak Lanjut'}</span>
       </a>
-    {:else if (!finishing || openIssue) && !installed && (stage !== null || progressFailed)}
+    {:else if (!finishing || openIssue) && (!installed || findings.length) && (stage !== null || progressFailed)}
       <a class="feature-popup__report" href={progressReportUrl(point.nomor)} title="Lapor progres galian, cor, tiang, atau lampu untuk titik ini" aria-label="Lapor progres titik ini"><Icon name="camera" size={16}/><span>Lapor</span></a>
     {/if}
   </div>

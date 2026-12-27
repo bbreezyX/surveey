@@ -558,6 +558,7 @@ def revoke_photo(actor, photo_id, reason):
 
 @transaction.atomic
 def change_findings(actor, items, stages, reason, resolve):
+    """Open a finding on `stages`, or verify them. Verifying no stage by name closes the whole finding."""
     from .models import Finding
 
     permission(actor, 'publish')
@@ -565,7 +566,7 @@ def change_findings(actor, items, stages, reason, resolve):
     if type(resolve) is not bool or not isinstance(items, list) or not 1 <= len(items) <= 500:
         raise Problem('Pilih 1–500 titik.')
     if (not isinstance(stages, list) or any(type(s) is not int or s not in range(1, 5) for s in stages)
-            or len(set(stages)) != len(stages) or bool(stages) == resolve):
+            or len(set(stages)) != len(stages) or not (stages or resolve)):
         raise Problem('Tahap temuan tidak valid.')
     selected = {}
     for item in items:
@@ -576,7 +577,7 @@ def change_findings(actor, items, stages, reason, resolve):
     if len(points) != len(items):
         raise Problem('Ada titik ganda atau tidak ditemukan.')
     existing = {f.point_id: f for f in Finding.objects.filter(point_id__in=selected.keys())}
-    events = []
+    events, held = [], []
     for point in points:
         item = selected[str(point.pk)]
         current = existing.get(point.pk)
@@ -584,14 +585,19 @@ def change_findings(actor, items, stages, reason, resolve):
                 or item['finding'] != (current.pk if current else 0)
                 or (not resolve and (point.archived or point.state.get('status') == 'Cadangan'))):
             raise Problem('Status titik atau temuan berubah. Muat ulang dan periksa pilihan.', 409)
+        if current and not set(stages) <= set(current.stages):
+            raise Problem('Ada titik tanpa temuan pada tahap yang dipilih.', 409)
+        remaining = [s for s in current.stages if stages and s not in stages] if current else sorted(stages)
+        if remaining:
+            held.append(Finding(point=point, stages=remaining, reason=current.reason if current else note))
         events.append(AuditEvent(actor=actor, target=str(point.pk), reason=note,
             action='finding.resolved' if current else 'finding.opened',
             before={'nomor': point.nomor, 'stages': current.stages, 'reason': current.reason} if current else None,
-            after=None if current else {'nomor': point.nomor, 'stages': sorted(stages)}))
+            after={'nomor': point.nomor, 'stages': remaining} if remaining else None))
+    # A partly verified finding is stored anew: its new id refuses pages that still show the stages verified here.
     if resolve:
         Finding.objects.filter(pk__in=[f.pk for f in existing.values()]).delete()
-    else:
-        Finding.objects.bulk_create([Finding(point=p, stages=sorted(stages), reason=note) for p in points])
+    Finding.objects.bulk_create(held)
     AuditEvent.objects.bulk_create(events)
 
 

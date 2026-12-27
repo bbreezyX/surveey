@@ -374,7 +374,7 @@
       await api('points/findings', 'POST', { items, stages, reason, resolve });
       q = '';
       openFindings(!resolve);
-      announce(resolve ? `Perbaikan ${items.length} titik diverifikasi.` : `Temuan disimpan untuk ${items.length} titik.`);
+      announce(resolve ? `Perbaikan ${stages.map(s => BUILD_STAGES[s-1]).join(' + ')} di ${items.length} titik diverifikasi.` : `Temuan disimpan untuk ${items.length} titik.`);
     } catch(e) { batchError = e instanceof Error ? e.message : 'Perubahan gagal disimpan.'; }
     finally { submitting = false; }
   }

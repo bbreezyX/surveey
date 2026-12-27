@@ -26,6 +26,35 @@ class FindingTests(TestCase):
         with self.assertRaises(Problem):
             change_findings(self.actor, self.items[:1], [], 'Verifikasi lama', True)
 
+    def test_verifying_one_stage_keeps_the_others_held(self):
+        items = self.items[:2]
+        change_findings(self.actor, items, [1, 2, 3, 4], 'Kedalaman kurang', False)
+        opened = {str(f.point_id): f.pk for f in Finding.objects.all()}
+        items = [dict(item, finding=opened[item['id']]) for item in items]
+        change_findings(self.actor, items, [1], 'Galian sudah sesuai', True)
+        self.assertEqual(list(Finding.objects.values_list('stages', 'reason')), [([2, 3, 4], 'Kedalaman kurang')] * 2)
+        event = AuditEvent.objects.filter(action='finding.resolved').first()
+        self.assertEqual((event.before['stages'], event.after['stages'], event.reason),
+                         ([1, 2, 3, 4], [2, 3, 4], 'Galian sudah sesuai'))
+        # A page loaded before this verification must not act on the stages it still shows.
+        with self.assertRaises(Problem):
+            change_findings(self.actor, items, [2], 'Halaman lama', True)
+        current = {str(f.point_id): f.pk for f in Finding.objects.all()}
+        items = [dict(item, finding=current[item['id']]) for item in items]
+        change_findings(self.actor, items, [2, 3, 4], 'Semua sesuai', True)
+        self.assertFalse(Finding.objects.exists())
+
+    def test_verified_stage_must_be_flagged_on_every_point(self):
+        change_findings(self.actor, self.items[:1], [1, 2], 'Uji', False)
+        change_findings(self.actor, self.items[1:2], [2], 'Uji', False)
+        ids = {str(f.point_id): f.pk for f in Finding.objects.all()}
+        items = [dict(item, finding=ids[item['id']]) for item in self.items[:2]]
+        for stages in [[1], [3], [0], [1, 1]]:
+            with self.assertRaises(Problem):
+                change_findings(self.actor, items, stages, 'Uji', True)
+        self.assertEqual(sorted(Finding.objects.values_list('stages', flat=True)), [[1, 2], [2]])
+        self.assertFalse(AuditEvent.objects.filter(action='finding.resolved').exists())
+
     def test_reject_invalid_or_stale_batch(self):
         for stages in [[], [True], [0], [5], [1, 1]]:
             with self.assertRaises(Problem):

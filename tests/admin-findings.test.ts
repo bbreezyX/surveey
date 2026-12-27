@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { emptyState } from '../admin/src/api';
 import { toListPoint } from '../admin/src/list-points';
 import { toggleBatchGroup } from '../admin/src/batch-archive';
-import { recognized, recap, FINDING_LIMIT, matchingRepairs, matchingFindings } from '../admin/src/findings';
+import { recognized, recap, FINDING_LIMIT, matchingRepairs, matchingFindings, flaggedStages, remainingStages } from '../admin/src/findings';
 
 test('the earliest finding holds all subsequent work without granting unbuilt stages', () => {
   expect(recognized(4, [3, 2])).toBe(1);
@@ -60,4 +60,16 @@ test('only completed, unheld points can open a repair and existing repairs can c
   expect(result.rows.map(r => r.accepted)).toEqual([3, 3, 3, 1]);
   expect(recap(units, stages, findings).rows[3].accepted).toBe(2);
   expect(recognized(4, [2], true)).toBe(1);
+});
+
+test('verification offers the stages flagged on every chosen point and keeps the rest held', () => {
+  const findings = {
+    A: { id: 1, stages: [1, 2, 3, 4], reason: 'Uji' }, B: { id: 2, stages: [2, 3], reason: 'Uji' },
+  };
+  expect(flaggedStages(['A'], findings)).toEqual([1, 2, 3, 4]);
+  expect(flaggedStages(['A', 'B'], findings)).toEqual([2, 3]);
+  expect(flaggedStages([], findings)).toEqual([]);
+  expect(remainingStages(findings.A, [1])).toEqual([2, 3, 4]);
+  expect(recognized(4, remainingStages(findings.A, [1]))).toBe(1);
+  expect(remainingStages(undefined, [1])).toEqual([]);
 });
