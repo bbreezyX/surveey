@@ -80,8 +80,12 @@ test('shows a stage reported on energytech.id/lapangan when the reader returns, 
   await expect(point).toHaveAttribute('aria-label', /Galian Selesai/);
   await expect(point.locator('.atlas-unit__badge')).toHaveCount(1);
   stage = 4;
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(point).toHaveAttribute('aria-label', /Terpasang/);
+  // Returns within 2 s of the last check are ignored (App's CHECK_COOLDOWN_MS), and no crew reports that fast:
+  // keep returning until one falls after the cooldown.
+  await expect(async () => {
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(point).toHaveAttribute('aria-label', /Terpasang/, { timeout: 500 });
+  }).toPass({ timeout: 8_000 });
   const modes = await page.evaluate(() => (window as Window & { progressCache?: string[] }).progressCache);
   expect(modes?.length).toBeGreaterThanOrEqual(3);
   for (const mode of modes!) expect(mode).toBe('no-cache');
@@ -97,8 +101,11 @@ test('counts build stages in the progress view and lists a kabupaten by the repo
   feed = { stages: { [nomor]: 2 }, pending: {} };
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.getByRole('button', { name: /^Progres/ }).click();
-  await expect(page.locator('.atlas-total--progress .atlas-total__num')).toHaveText('0');
-  await page.getByRole('button', { name: /^Kota Jambi, 0 dari 72 terpasang, 1 cor selesai/ }).click();
+  // Two stages of one unit out of 500 x 4, and no unit finished yet.
+  await expect(page.locator('.progress-total__pct')).toHaveText('0,10%');
+  await expect(page.locator('.progress-finished strong')).toHaveText('0/500 · 0,00%');
+  // Cor is accepted for one unit. The cell names that by the report due next or by the stage reached, as the legend does.
+  await page.getByRole('button', { name: /^Kota Jambi, 0 dari 72 terpasang, (71 perlu galian, 1 perlu tiang|1 cor selesai, 71 belum dimulai),/ }).click();
   await expect(page.locator('.work-group__title')).toHaveText(['Lapor Galian', 'Lapor Tiang', 'Terpasang']);
   const tiang = page.locator('details.work-group', { hasText: 'Lapor Tiang' });
   await tiang.locator('summary').click();
@@ -342,7 +349,7 @@ test('preserves counts, point search, photo evidence and route coordinates', asy
   await expect(page.getByRole('button', { name: /Kota Jambi, 72 titik/ })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Cari titik PUTS', exact: true }).fill('TANJUNG RADEN-007');
   await page.getByRole('button', { name: 'Titik 007. RT 04 Tanjung Raden, Kec. Danau Teluk', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'RT 04 Tanjung Raden, Kec. Danau Teluk' })).toBeVisible();
+  await expect(page.locator('#popup').getByRole('heading', { name: 'RT 04 Tanjung Raden, Kec. Danau Teluk', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: /Buka foto lokasi/ })).toHaveAttribute('href', '/images/Tanjung-Raden-007-2026-10-06.jpeg');
   await expect(page.getByRole('link', { name: /Google Maps/ })).toHaveAttribute('href', /maps\/search\/\?api=1&query=-1.584248%2C103.586442/);
   await expect(page.locator('#popup img').first()).toBeVisible();
@@ -440,6 +447,7 @@ test('keeps the mobile popup within the viewport and supports keyboard closure',
   const bounds = await page.locator('#popup').boundingBox();
   expect(bounds?.x).toBeGreaterThanOrEqual(0); expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(375);
   await page.keyboard.press('Escape'); await expect(page.locator('#popup')).not.toBeVisible();
+  await expect(page.locator('#sheet-handle')).toBeFocused();
 });
 test('handles data failure, retry and empty successful data', async ({ page }) => {
   let fail = true;
@@ -476,6 +484,8 @@ test('falls back to Esri and says so in the layer panel when Google refuses the 
 });
 
 test('opens on Esri and keeps the basemap picked in the layer panel for the next visit', async ({ page }) => {
+  // Without a key the app rightly falls back to Esri, so Google can never stay picked.
+  test.skip(!googleKey, 'Build with VITE_GOOGLE_MAPS_KEY to exercise the Google basemap.');
   await stubGoogle(page, 200, false);
   const tiles: string[] = []; page.on('request', request => { if (/tile.googleapis.com|arcgisonline.com/.test(request.url())) tiles.push(request.url()); });
   await page.goto('/'); await expect(page.locator('.atlas-total__num')).toHaveText('500');
