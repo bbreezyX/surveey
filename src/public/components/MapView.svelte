@@ -68,7 +68,19 @@
     const id = survey.selectedNomor;
     if (id) returnFocus = survey.selectionOrigin;
     adapter?.setSelection(id);
-    if (!id && returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+    if (id || !returnFocus) return;
+    // On phones the list row that opened the card is visibility:hidden until App's effect marks the sheet open,
+    // after this one, and focusing a hidden element does nothing: a keyboard or screen-reader user was dropped at
+    // the top of the page. So wait for every effect first. Focus something else took meanwhile (the back button
+    // of a kabupaten just opened, the search field) stays there.
+    const origin = returnFocus; returnFocus = null;
+    void tick().then(() => {
+      const active = document.activeElement;
+      if (survey.selectedNomor || !origin.isConnected || (active && active !== document.body && !popup?.contains(active))) return;
+      origin.focus({ preventScroll: true });
+      // Escape closes the phone sheet too, so the row stays hidden; the handle that opens the list again is next best.
+      if (document.activeElement !== origin) document.getElementById('sheet-handle')?.focus({ preventScroll: true });
+    });
   });
   $effect(() => { if (!adapter) return; const fix = locator.fix; if (!fix) { framed = false; adapter.setUserLocation(null, null); return; } adapter.setUserLocation(fix, nearest?.point ?? null, !!nearest && isHere(nearest.meters, fix.accuracy), !framed && !untrack(() => survey.selectedNomor)); framed = true; });
   $effect(() => { for (const key of Object.keys(survey.layers) as LayerKey[]) adapter?.setLayerVisibility(key, survey.layers[key]); });
