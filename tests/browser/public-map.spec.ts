@@ -774,6 +774,36 @@ for (const issue of [{ PerluPerbaikan: 'Lampu mati' }, { TahapTemuan: [2, 3, 4] 
   await expect(history).toHaveAttribute('target', '_blank');
 });
 
+test('legend groups add up to every unit and the kabupaten cells use the same names and counts', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const ids: string[] = [];
+  await page.route('**/data/points.geojson*', async route => {
+    const response = await route.fetch(), data = await response.json();
+    const units = data.features.filter((feature: { properties: { Nomor: string; Status?: string } }) => feature.properties.Nomor.startsWith('KOTA JAMBI-') && feature.properties.Status !== 'Cadangan').slice(0, 4);
+    ids.push(...units.map((unit: { properties: { Nomor: string } }) => unit.properties.Nomor));
+    units[0].properties.TahapTemuan = [1]; units[1].properties.PerluPerbaikan = 'Lampu mati';
+    await route.fulfill({ response, json: data });
+  });
+  await page.route('**/api/public/survey-progress*', async route => {
+    await expect.poll(() => ids.length).toBe(4);
+    await route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { stages: Object.fromEntries(ids.map((id, index) => [id, index < 2 ? 4 : index - 1])), pending: { [ids[2]]: [2] }, finishing: [] } });
+  });
+  await page.goto('/');
+  await page.locator('.list-mode').getByRole('button', { name: /^Progres/ }).click();
+  await page.locator('#sheet-handle').click();
+  const heads = page.locator('.stage-legend__head');
+  await expect(heads).toHaveCount(2);
+  await expect(heads.nth(1)).toHaveText(/^Perlu Perbaikan\s*2 titik$/);
+  const sums = (await heads.locator('span').allTextContents()).map(text => parseInt(text));
+  const total = Number((await page.locator('.progress-finished strong').innerText()).match(/\/(\d+)/)![1]);
+  expect(sums[0] + sums[1]).toBe(total);
+  // The unit with an open report still counts under its accepted stage, as in the legend, and again apart.
+  const rows = page.locator('.progress-cell[data-region="Kota Jambi"] .progress-next li');
+  await expect(rows.locator('> span:not(.progress-next__badge)')).toHaveText(['Terpasang', 'Cor Selesai', 'Galian Selesai', 'Belum Dimulai', 'Tahap Ditahan', 'Lampu Ditahan', 'Menunggu Diperiksa']);
+  const counts = (await rows.locator('b').allTextContents()).map(text => text.split('/').map(Number));
+  expect(counts.slice(0, 6).reduce((sum, [count]) => sum + count, 0)).toBe(counts[0][1]);
+});
+
 test('reported repairs filter follows the map into a region, opens the point and resets', async ({ page }) => {
   const nomor = 'TANJUNG JABUNG TIMUR-KUALA JAMBI-TELUK MAJELIS-004';
   const other = 'KOTA JAMBI-ALAM BARAJO-BAGAN PETE-001';
@@ -783,7 +813,7 @@ test('reported repairs filter follows the map into a region, opens the point and
   }));
   await page.goto('/');
   await page.locator('.list-mode').getByRole('button', { name: /^Progres/ }).click();
-  const filter = page.getByRole('button', { name: /Sudah Ditindaklanjuti\s*1$/ });
+  const filter = page.getByRole('button', { name: /^Perbaikan Dilaporkan\s*1$/ });
   await expect(filter).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.map-legend')).toContainText('Perbaikan Dilaporkan');
   await filter.click();

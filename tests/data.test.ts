@@ -42,5 +42,6 @@ it('parses the repair label without holding installation progress', () => {
   expect(point.repair).toBe('Lampu mati');
   expect(point.findings).toBeUndefined();
   expect(point.searchText).toContain('perlu perbaikan lampu mati');
+  expect(point.searchText).toContain('lampu ditahan');
   expect(parse('Unknown').repair).toBeUndefined();
 });

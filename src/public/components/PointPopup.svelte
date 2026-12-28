@@ -50,7 +50,7 @@
   const repairNote = $derived(repaired.length ? `Perbaikan ${stageNames(repaired)} sudah dilaporkan` : point.verifiedRepairs ? `Perbaikan ${stageNames(point.verifiedRepairs)} sudah diverifikasi` : 'Perbaikan sudah dilaporkan');
   const toRepair = $derived(findings.filter(number => !repaired.includes(number)));
   const complete = $derived(stage !== null && stageDone(countedStage));
-  const headline = $derived(findings.length ? toRepair.length ? `Perbaiki ${stageNames(toRepair)}` : 'Perbaikan menunggu verifikasi' : point.repair ? point.repair === 'Lainnya' ? 'Perlu perbaikan' : `Perbaiki: ${point.repair}` : complete ? 'Terpasang' : stage ? `${BUILD_STAGES[stage - 1]} selesai` : 'Belum dimulai');
+  const headline = $derived(findings.length ? toRepair.length ? `Perbaiki ${stageNames(toRepair)}` : 'Perbaikan Menunggu Verifikasi' : point.repair ? point.repair === 'Lainnya' ? 'Perlu Perbaikan' : `Perbaiki: ${point.repair}` : complete ? 'Terpasang' : stage ? `${BUILD_STAGES[stage - 1]} Selesai` : 'Belum Dimulai');
   const photo = $derived(legacyPhotoUrl(point.photo));
   const kind = $derived(point.belum ? 'belum' : point.duplikat ? 'duplikat' : point.cadangan ? 'cadangan' : null);
   const sharedCoordinateCount = $derived(points.filter(p => p.latNum.toFixed(6) === point.latNum.toFixed(6) && p.lonNum.toFixed(6) === point.lonNum.toFixed(6)).length);

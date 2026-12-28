@@ -3,7 +3,7 @@
   import type { SurveyPoint } from '../../shared/survey/types';
   import { desaGroups, groupHead } from '../state/list-model';
   import { progressReportUrl } from '../../shared/survey/report';
-  import { FINISHING, REPAIR, BUILD_STAGES, NEXT_REPORT, PENDING_CLOCK_SVG, matchesStageFilter, openPendingStages, pendingLabel, pendingSummary, reportReceipt, tallyStages, WORK_DONE, workBadgeSvg, workGroups, workStep, type StageFilter, type SurveyProgress } from '../../shared/survey/progress';
+  import { FINISHING, HELD, REPAIR, STAGE_COUNT_LABEL, BUILD_STAGES, NEXT_REPORT, PENDING_CLOCK_SVG, matchesStageFilter, openPendingStages, pendingLabel, pendingSummary, reportReceipt, tallyStages, WORK_DONE, workBadgeSvg, workGroups, workStep, type StageFilter, type SurveyProgress } from '../../shared/survey/progress';
   import { STATUS_LABEL } from '../../shared/survey/status';
   import StageBar from './StageBar.svelte';
   import StageLegend from './StageLegend.svelte';
@@ -66,18 +66,18 @@
       {@const waiting = openPendingStages(progress.get(point.nomor) ?? 0, state.pending?.get(point.nomor))}
       {@const flags = [point.duplikat ? STATUS_LABEL.duplikat.tag : '', point.belum ? STATUS_LABEL.belum.tag : ''].filter(Boolean)}
       <div class="work-row" class:is-recent={state.recentNomor === point.nomor}>
-        <button class="work-row__main" class:is-recent={state.recentNomor === point.nomor} type="button" data-item-id={point.nomor} aria-pressed={state.selectedNomor === point.nomor} aria-label={[`Titik ${point.display.code}`, ...flags, point.display.primary, point.repair ? 'Perlu Perbaikan · ' + point.repair : '', point.findings?.length ? 'Progres ditahan' : '', point.finishingReported ? 'Perbaikan dilaporkan' : '', waiting.length ? pendingSummary(waiting) : '', state.recentNomor === point.nomor ? 'Terakhir dilihat' : '', 'lihat di peta'].filter(Boolean).join('. ')} onclick={event => state.select(point.nomor, event.currentTarget)}>
+        <button class="work-row__main" class:is-recent={state.recentNomor === point.nomor} type="button" data-item-id={point.nomor} aria-pressed={state.selectedNomor === point.nomor} aria-label={[`Titik ${point.display.code}`, ...flags, point.display.primary, point.repair ? 'Lampu Ditahan · ' + point.repair : '', point.findings?.length ? 'Tahap Ditahan' : '', point.finishingReported ? 'Perbaikan dilaporkan' : '', waiting.length ? pendingSummary(waiting) : '', state.recentNomor === point.nomor ? 'Terakhir dilihat' : '', 'lihat di peta'].filter(Boolean).join('. ')} onclick={event => state.select(point.nomor, event.currentTarget)}>
           <span class="atlas-unit" class:is-active={state.selectedNomor === point.nomor} class:is-duplikat={point.duplikat} class:is-belum={point.belum}>{point.display.code}</span>
           <span class="work-row__text">
             {#if point.repair}<span class="repair-tag">{point.repair}</span>{/if}
-            {#if point.findings?.length}<span class="finding-tag">Ditahan</span>{/if}
+            {#if point.findings?.length}<span class="finding-tag">Tahap Ditahan</span>{/if}
                   {#if waiting.length}<span class="atlas-pt__stage is-pending" title={pendingSummary(waiting)}>{@html PENDING_CLOCK_SVG}{pendingLabel(waiting)}</span>{/if}
             <span class="work-row__coord" class:is-none={point.belum}>{point.belum ? 'Belum ada koordinat' : point.koordinat}</span>
           </span>
         </button>
         {#if point.finishingReported && !point.repair && !point.findings?.length && workStep(progress.get(point.nomor) ?? 0) === WORK_DONE}
-          <span class="reported-tag" title="Perbaikan Dilaporkan">{@html workBadgeSvg(FINISHING)}Dilaporkan</span>
-        {:else if done || point.repair}<span class="work-row__done">{point.repair ? 'Lampu ditahan' : 'Selesai'}</span>
+          <span class="reported-tag" title={STAGE_COUNT_LABEL[FINISHING]}>{@html workBadgeSvg(FINISHING)}Dilaporkan</span>
+        {:else if done || point.repair}<span class="work-row__done">{point.repair ? 'Lampu Ditahan' : 'Selesai'}</span>
         {:else if !point.findings?.length}<a class="work-row__lapor" href={progressReportUrl(point.nomor)} title="Lapor progres galian, cor, tiang, atau lampu untuk titik ini" aria-label={`Lapor progres titik ${point.display.code}`}><Icon name="camera" size={16}/><span>Lapor</span></a>{/if}
       </div>
     {/each}
@@ -101,7 +101,7 @@
     <details class="work-group" open={state.stageFilter === REPAIR}>
       <summary onclick={revealSummary}>
         <span class="work-group__badge" aria-hidden="true">{@html workBadgeSvg(REPAIR)}</span>
-        <span><span class="work-group__title">Perlu Perbaikan</span><span class="work-group__note">Tahap Lampu ditahan</span></span>
+        <span><span class="work-group__title">{STAGE_COUNT_LABEL[REPAIR]}</span><span class="work-group__note">Perbaiki dulu kerusakan unit</span></span>
         <span class="work-group__count">{groups.repairs.length}</span>
       </summary>
       {@render rows(groups.repairs, true)}
@@ -111,7 +111,7 @@
     <details class="work-group" open={state.stageFilter !== null}>
       <summary onclick={revealSummary}>
         <span class="finding-tag" aria-hidden="true">!</span>
-        <span><span class="work-group__title">Progres ditahan</span><span class="work-group__note">Ada tahap perlu diperbaiki</span></span>
+        <span><span class="work-group__title">{STAGE_COUNT_LABEL[HELD]}</span><span class="work-group__note">Perbaiki dulu tahap yang bermasalah</span></span>
         <span class="work-group__count">{heldRows.length}</span>
       </summary>
       {@render rows(heldRows, false)}

@@ -99,14 +99,18 @@ export function stageSummary(stage: number): string {
 // night photo for Lampu), so pins, popups, legends and the work list always agree on what counts as terpasang.
 export const WORK_DONE = BUILD_STAGES.length;
 export const workStep = (stage: number) => Math.max(0, Math.min(stage, WORK_DONE));
-// Its counts sit beside the badges, so they read as a sentence would: "81 galian selesai".
+// Labels take capitals on each word, like the rest of the panel; a sentence that uses one lowercases it.
 // Held is a separate reporting bucket, never a physical construction step.
 export const HELD = 5;
 // A repair keeps progress through Tiang but is separate from new work awaiting a lamp.
 export const REPAIR = 6;
 // A filter only. The same unit still belongs to its original construction bucket.
 export const FINISHING = 7;
-export const STAGE_COUNT_LABEL = ['Belum dimulai', 'Galian selesai', 'Cor selesai', 'Tiang selesai', 'Terpasang', 'Ditahan', 'Perlu Perbaikan', 'Sudah Ditindaklanjuti'] as const;
+// HELD and REPAIR both wait for a repair, so they share the heading NEEDS_REPAIR and each names what is held: a build
+// stage, or only the lamp of an installed unit. As "Ditahan" and "Perlu Perbaikan" they read as one status counted
+// twice: Kerinci showed 36 held units noted "Ada tahap perlu diperbaiki" beside "Perlu Perbaikan 0".
+export const NEEDS_REPAIR = 'Perlu Perbaikan';
+export const STAGE_COUNT_LABEL = ['Belum Dimulai', 'Galian Selesai', 'Cor Selesai', 'Tiang Selesai', 'Terpasang', 'Tahap Ditahan', 'Lampu Ditahan', 'Perbaikan Dilaporkan'] as const;
 // Only the progress view needs a mark for "nothing accepted yet": a hollow grey ring, so it reads as empty
 // beside the blue pies without claiming any stage. Never drawn on a pin.
 export const NOT_STARTED_BADGE = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.4" fill="#fff" stroke="#8a99a9" stroke-width="1.4"/></svg>';
