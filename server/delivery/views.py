@@ -1,3 +1,4 @@
+import datetime
 import hashlib
 import hmac
 import json
@@ -19,30 +20,58 @@ def readiness(request):
     ready = ActivePublication.objects.filter(id=1, publication__isnull=False).exists()
     return HttpResponse(status=200 if ready else 503)
 
-def finding_stages():
-    # Read only the projection granted to the public service, never admin notes.
+def valid_stages(stages):
+    if isinstance(stages, str):
+        stages = json.loads(stages)
+    if isinstance(stages, list) and stages and all(type(s) is int and 1 <= s <= 4 for s in stages):
+        return sorted(set(stages))
+    return None
+
+
+def current_statuses():
+    # Read only the projections granted to the public service, never admin notes.
     with connection.cursor() as cursor:
         cursor.execute('SELECT point_id, stages FROM delivery_finding_stages ORDER BY point_id')
-        result = {}
-        for point_id, stages in cursor.fetchall():
-            if isinstance(stages, str):
-                stages = json.loads(stages)
-            if isinstance(stages, list) and stages and all(type(s) is int and 1 <= s <= 4 for s in stages):
-                result[str(uuid.UUID(str(point_id)))] = sorted(set(stages))
-        return result
+        findings = {str(uuid.UUID(str(pk))): valid_stages(stages) for pk, stages in cursor.fetchall()}
+        cursor.execute('SELECT point_id, kind FROM delivery_repairs ORDER BY point_id')
+        repairs = {str(uuid.UUID(str(pk))): kind for pk, kind in cursor.fetchall()}
+    return {pk: stages for pk, stages in findings.items() if stages}, repairs
+
+
+def statuses_at(day):
+    """Findings and repairs as they stood when `day` ended in WIB, replayed from the audit log."""
+    end = datetime.datetime.combine(day + datetime.timedelta(days=1), datetime.time(), timezone.get_default_timezone())
+    findings, repairs = {}, {}
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT point_id, status, stages, kind FROM delivery_work_status_events '
+                       'WHERE created_at < %s ORDER BY id', [connection.ops.adapt_datetimefield_value(end)])
+        for pk, status, stages, kind in cursor.fetchall():
+            active, value = (findings, valid_stages(stages)) if status == 'finding' else (repairs, kind)
+            pk = str(uuid.UUID(str(pk)))
+            # Each event carries the whole status after it; none means it was closed.
+            if value:
+                active[pk] = value
+            else:
+                active.pop(pk, None)
+    return dict(sorted(findings.items())), dict(sorted(repairs.items()))
 
 
 @require_safe
 def points(request):
+    day = None
+    if 'at' in request.GET:
+        try:
+            day = datetime.datetime.strptime(request.GET['at'], '%Y-%m-%d').date()
+            if day.year < 2000 or day.year > 2100:
+                raise ValueError
+        except ValueError:
+            return JsonResponse({'error': 'Tanggal status tidak valid.'}, status=400)
     active = ActivePublication.objects.filter(id=1).values('publication_id', 'publication__checksum').first()
     if not active or not active['publication_id']:
         return JsonResponse({'error': 'Belum ada data yang diterbitkan.'}, status=503)
     publication_id = active['publication_id']
-    findings = finding_stages()
+    findings, repairs = statuses_at(day) if day else current_statuses()
     checksum = active['publication__checksum']
-    with connection.cursor() as cursor:
-        cursor.execute('SELECT point_id, kind FROM delivery_repairs ORDER BY point_id')
-        repairs = {str(uuid.UUID(str(pk))): kind for pk, kind in cursor.fetchall()}
     if findings or repairs:
         checksum = hashlib.sha256((checksum + json.dumps([findings, repairs])).encode()).hexdigest()
     etag = f'"{checksum}"'
@@ -66,6 +95,9 @@ def points(request):
     if findings or repairs:
         response['X-Findings-Version'] = checksum
     response['X-Publication-ID'] = str(publication_id)
+    if day:
+        # Lets a client tell a dated answer from a server that ignores `at`.
+        response['X-Status-At'] = day.isoformat()
     return response
 
 def cached_path(record):

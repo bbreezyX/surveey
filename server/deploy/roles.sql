@@ -5,6 +5,7 @@ CREATE ROLE survey_admin_write NOLOGIN;
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO survey_public_read, survey_admin_write;
 GRANT SELECT ON delivery_repairs TO survey_public_read;
+GRANT SELECT ON delivery_work_status_events TO survey_public_read;
 GRANT SELECT, INSERT, DELETE ON survey_repair TO survey_admin_write;
 GRANT SELECT ON delivery_finding_stages TO survey_public_read;
 GRANT SELECT, INSERT, DELETE ON survey_finding TO survey_admin_write;
