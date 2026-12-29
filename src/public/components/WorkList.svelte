@@ -18,6 +18,16 @@
   const reported = $derived(points.filter(point => point.finishingReported));
   const heldRows = $derived(groups.held.filter(point => state.stageFilter === null || matchesStageFilter(point, state.stageFilter, progress)));
   const waitingRows = $derived(state.stageFilter === null ? groups.waiting : groups.waiting.filter(unit => matchesStageFilter(unit, state.stageFilter!, progress)));
+  // A progress refresh replaces the rows, not the reader's choice of open groups.
+  // Only entering a region or changing the filter should set the initial disclosures.
+  let expanded = $state<Record<number, boolean>>({});
+  let waitingOpen = $state(false);
+  $effect.pre(() => {
+    state.activeRegion;
+    const filter = state.stageFilter;
+    expanded = filter === null ? {} : { [filter]: true, [HELD]: true };
+    waitingOpen = openWaiting || filter !== null;
+  });
   function toggleStage(stage: StageFilter) { state.setStageFilter(state.stageFilter === stage ? null : stage); }
   function openMine(nomor: string, origin: HTMLElement) {
     if (!state.visibleIds.has(nomor) && state.stageFilter !== null) state.setStageFilter(null);
@@ -98,7 +108,7 @@
     </button>
   {/if}
   {#if groups.repairs.length && (state.stageFilter === null || state.stageFilter === REPAIR)}
-    <details class="work-group" open={state.stageFilter === REPAIR}>
+    <details class="work-group" bind:open={expanded[REPAIR]}>
       <summary onclick={revealSummary}>
         <span class="work-group__badge" aria-hidden="true">{@html workBadgeSvg(REPAIR)}</span>
         <span><span class="work-group__title">{STAGE_COUNT_LABEL[REPAIR]}</span><span class="work-group__note">Perbaiki dulu kerusakan unit</span></span>
@@ -108,7 +118,7 @@
     </details>
   {/if}
   {#if heldRows.length}
-    <details class="work-group" open={state.stageFilter !== null}>
+    <details class="work-group" bind:open={expanded[HELD]}>
       <summary onclick={revealSummary}>
         <span class="finding-tag" aria-hidden="true">!</span>
         <span><span class="work-group__title">{STAGE_COUNT_LABEL[HELD]}</span><span class="work-group__note">Perbaiki dulu tahap yang bermasalah</span></span>
@@ -119,20 +129,20 @@
   {/if}
   {#each groups.due as list, stage (stage)}
     {#if list.length && (state.stageFilter === null || state.stageFilter === stage)}
-      <details class="work-group" class:is-next={state.stageFilter === null && stage === firstDue} open={state.stageFilter === stage}>
+      <details class="work-group" class:is-next={state.stageFilter === null && stage === firstDue} bind:open={expanded[stage]}>
         <summary onclick={revealSummary}><span class="work-group__badge" aria-hidden="true">{@html workBadgeSvg(stage)}</span><span><span class="work-group__title">{NEXT_REPORT[stage].title}</span><span class="work-group__note">{NEXT_REPORT[stage].note}</span></span><span class="work-group__count">{list.length}</span></summary>
         {@render rows(list, false)}
       </details>
     {/if}
   {/each}
   {#if waitingRows.length}
-    <details class="work-group" data-waiting open={openWaiting || state.stageFilter !== null}>
+    <details class="work-group" data-waiting bind:open={waitingOpen}>
       <summary onclick={revealSummary}><span class="work-group__badge work-group__badge--wait" aria-hidden="true"><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.6" fill="#fff" stroke="currentColor" stroke-width="1.4"/><path d="M7 4.2V7l1.9 1.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><span class="work-group__title">Menunggu Diperiksa</span><span class="work-group__note">Sudah dikirim, belum diterima kantor</span></span><span class="work-group__count">{waitingRows.length}</span></summary>
       {@render rows(waitingRows, false)}
     </details>
   {/if}
   {#if state.stageFilter === null || state.stageFilter === WORK_DONE}
-    <details class="work-group is-done" open={state.stageFilter === WORK_DONE}>
+    <details class="work-group is-done" bind:open={expanded[WORK_DONE]}>
       <summary onclick={revealSummary}><span class="work-group__badge" aria-hidden="true">{@html workBadgeSvg(WORK_DONE)}</span><span><span class="work-group__title">Terpasang</span><span class="work-group__note">Pemasangan lengkap</span></span><span class="work-group__count">{groups.done.length}</span></summary>
       {#if groups.done.length}{@render rows(groups.done, true)}{:else}<p class="work-group__empty">Belum ada titik terpasang.</p>{/if}
     </details>
