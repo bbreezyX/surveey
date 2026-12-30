@@ -146,6 +146,16 @@ describe('progress summary and work list', () => {
     expect(today).toEqual([{ nomor: 'A-001', stage: 2, at: Date.parse('2026-11-21T03:47:56.099Z') }, { nomor: 'A-001', stage: 1, at: Date.parse(at) }]);
     expect(parseToday({ stages: {} })).toEqual([]);
   });
+  it('counts the latest repeat once across progress and repair lists while Temuan holds the stage', () => {
+    const units = [{ nomor: 'A', cadangan: false, kabupaten: 'Kerinci', findings: [1] }];
+    const today = parseToday({ todayStages: [{ nomor: 'A', stage: 1, repeat: true, at: '2026-12-30T08:44:19Z' }] });
+    const tally = todayTally(units, today, HELD, [{ nomor: 'A', stage: 1, at: 100 }]);
+    expect(tally.list).toEqual([]);
+    expect(tally.repairs.map(item => item.at)).toEqual([Date.parse('2026-12-30T08:44:19Z')]);
+    expect(tally.steps[HELD]).toBe(1);
+    expect(tally.byRegion.get('Kerinci')).toBe(1);
+    expect(tallyStages(units, new Map([['A', 1]]), null).counted).toBe(0);
+  });
   it('reads a feed from before todayStages as one step per unit', () => {
     const today = parseToday({ today: {
       'A-001': { stage: 4, at: '2026-11-14T02:10:00.000Z' },

@@ -11,27 +11,27 @@
   // One kabupaten in the progress view: its units sorted by the report each needs next, so a crew sees what
   // to do here and reports it in one tap. A row opens the unit on the map like the list does; Lapor goes to
   // esdm.cloud/lapangan in the same tab, as the popup's Lapor does.
-  let { state, progress, openWaiting = false }: { state: SurveyState; progress: SurveyProgress; openWaiting?: boolean } = $props();
-  const points = $derived(state.points.filter(point => point.kabupaten === state.activeRegion));
-  const tally = $derived(tallyStages(points, progress, state.pending));
-  const groups = $derived(workGroups(points, progress, state.pending));
+  let { state: survey, progress, openWaiting = false }: { state: SurveyState; progress: SurveyProgress; openWaiting?: boolean } = $props();
+  const points = $derived(survey.points.filter(point => point.kabupaten === survey.activeRegion));
+  const tally = $derived(tallyStages(points, progress, survey.pending));
+  const groups = $derived(workGroups(points, progress, survey.pending));
   const reported = $derived(points.filter(point => point.finishingReported));
-  const heldRows = $derived(groups.held.filter(point => state.stageFilter === null || matchesStageFilter(point, state.stageFilter, progress)));
-  const waitingRows = $derived(state.stageFilter === null ? groups.waiting : groups.waiting.filter(unit => matchesStageFilter(unit, state.stageFilter!, progress)));
+  const heldRows = $derived(groups.held.filter(point => survey.stageFilter === null || matchesStageFilter(point, survey.stageFilter, progress)));
+  const waitingRows = $derived(survey.stageFilter === null ? groups.waiting : groups.waiting.filter(unit => matchesStageFilter(unit, survey.stageFilter!, progress)));
   // A progress refresh replaces the rows, not the reader's choice of open groups.
   // Only entering a region or changing the filter should set the initial disclosures.
   let expanded = $state<Record<number, boolean>>({});
   let waitingOpen = $state(false);
   $effect.pre(() => {
-    state.activeRegion;
-    const filter = state.stageFilter;
+    survey.activeRegion;
+    const filter = survey.stageFilter;
     expanded = filter === null ? {} : { [filter]: true, [HELD]: true };
     waitingOpen = openWaiting || filter !== null;
   });
-  function toggleStage(stage: StageFilter) { state.setStageFilter(state.stageFilter === stage ? null : stage); }
+  function toggleStage(stage: StageFilter) { survey.setStageFilter(survey.stageFilter === stage ? null : stage); }
   function openMine(nomor: string, origin: HTMLElement) {
-    if (!state.visibleIds.has(nomor) && state.stageFilter !== null) state.setStageFilter(null);
-    state.select(nomor, origin);
+    if (!survey.visibleIds.has(nomor) && survey.stageFilter !== null) survey.setStageFilter(null);
+    survey.select(nomor, origin);
   }
   // Opening a disclosure near the foot of the mobile sheet otherwise expands its rows below the fold;
   // scroll just enough to bring the first revealed row into view without moving groups that already fit.
@@ -60,8 +60,8 @@
   const firstDue = $derived(openWaiting ? -1 : groups.due.findIndex(list => list.length));
   // This phone's last report, once the feed holds it (waiting or accepted), as the popup's tick waits too.
   const mine = $derived.by(() => {
-    const report = state.lastReport, point = report && points.find(item => item.nomor === report.nomor);
-    const receipt = report && point ? reportReceipt(report.stage, state.physical?.get(report.nomor) ?? 0, state.pending?.get(report.nomor), point.findings) : null;
+    const report = survey.lastReport, point = report && points.find(item => item.nomor === report.nomor);
+    const receipt = report && point ? reportReceipt(report.stage, survey.physical?.get(report.nomor) ?? 0, survey.pending?.get(report.nomor), point.findings) : null;
     return report && point && receipt ? { point, stage: report.stage, receipt } : null;
   });
   const heads = (items: SurveyPoint[]) => desaGroups(items).map(group => {
@@ -73,11 +73,11 @@
   {#each heads(items) as head (head.key)}
     <h2 class="work-desa"><span class="work-desa__title">{head.title}</span><span class="work-desa__kec">{head.section}</span></h2>
     {#each head.items as point (point.nomor)}
-      {@const waiting = openPendingStages(progress.get(point.nomor) ?? 0, state.pending?.get(point.nomor))}
+      {@const waiting = openPendingStages(progress.get(point.nomor) ?? 0, survey.pending?.get(point.nomor))}
       {@const flags = [point.duplikat ? STATUS_LABEL.duplikat.tag : '', point.belum ? STATUS_LABEL.belum.tag : ''].filter(Boolean)}
-      <div class="work-row" class:is-recent={state.recentNomor === point.nomor}>
-        <button class="work-row__main" class:is-recent={state.recentNomor === point.nomor} type="button" data-item-id={point.nomor} aria-pressed={state.selectedNomor === point.nomor} aria-label={[`Titik ${point.display.code}`, ...flags, point.display.primary, point.repair ? 'Lampu Ditahan · ' + point.repair : '', point.findings?.length ? 'Tahap Ditahan' : '', point.finishingReported ? 'Perbaikan dilaporkan' : '', waiting.length ? pendingSummary(waiting) : '', state.recentNomor === point.nomor ? 'Terakhir dilihat' : '', 'lihat di peta'].filter(Boolean).join('. ')} onclick={event => state.select(point.nomor, event.currentTarget)}>
-          <span class="atlas-unit" class:is-active={state.selectedNomor === point.nomor} class:is-duplikat={point.duplikat} class:is-belum={point.belum}>{point.display.code}</span>
+      <div class="work-row" class:is-recent={survey.recentNomor === point.nomor}>
+        <button class="work-row__main" class:is-recent={survey.recentNomor === point.nomor} type="button" data-item-id={point.nomor} aria-pressed={survey.selectedNomor === point.nomor} aria-label={[`Titik ${point.display.code}`, ...flags, point.display.primary, point.repair ? 'Lampu Ditahan · ' + point.repair : '', point.findings?.length ? 'Tahap Ditahan' : '', point.finishingReported ? 'Perbaikan dilaporkan' : '', waiting.length ? pendingSummary(waiting) : '', survey.recentNomor === point.nomor ? 'Terakhir dilihat' : '', 'lihat di peta'].filter(Boolean).join('. ')} onclick={event => survey.select(point.nomor, event.currentTarget)}>
+          <span class="atlas-unit" class:is-active={survey.selectedNomor === point.nomor} class:is-duplikat={point.duplikat} class:is-belum={point.belum}>{point.display.code}</span>
           <span class="work-row__text">
             {#if point.repair}<span class="repair-tag">{point.repair}</span>{/if}
             {#if point.findings?.length}<span class="finding-tag">Tahap Ditahan</span>{/if}
@@ -95,9 +95,9 @@
 {/snippet}
 <div class="work-sum">
   <StageBar {tally}/>
-  <StageLegend {tally} reportedCount={reported.length} tight active={state.stageFilter} onselect={toggleStage}/>
+  <StageLegend {tally} reportedCount={reported.length} tight active={survey.stageFilter} onselect={toggleStage}/>
 </div>
-{#if state.stageFilter === FINISHING}
+{#if survey.stageFilter === FINISHING}
   {@render rows(reported, false)}
 {:else}
   {#if mine}
@@ -107,7 +107,7 @@
       <span><strong>Laporan {BUILD_STAGES[mine.stage - 1]} titik {mine.point.display.code} · {mine.point.display.desa || mine.point.display.primary}</strong>Dikirim dari HP ini · {mine.receipt === 'accepted' ? 'Sudah diterima' : 'Menunggu diperiksa'}</span>
     </button>
   {/if}
-  {#if groups.repairs.length && (state.stageFilter === null || state.stageFilter === REPAIR)}
+  {#if groups.repairs.length && (survey.stageFilter === null || survey.stageFilter === REPAIR)}
     <details class="work-group" bind:open={expanded[REPAIR]}>
       <summary onclick={revealSummary}>
         <span class="work-group__badge" aria-hidden="true">{@html workBadgeSvg(REPAIR)}</span>
@@ -128,8 +128,8 @@
     </details>
   {/if}
   {#each groups.due as list, stage (stage)}
-    {#if list.length && (state.stageFilter === null || state.stageFilter === stage)}
-      <details class="work-group" class:is-next={state.stageFilter === null && stage === firstDue} bind:open={expanded[stage]}>
+    {#if list.length && (survey.stageFilter === null || survey.stageFilter === stage)}
+      <details class="work-group" class:is-next={survey.stageFilter === null && stage === firstDue} bind:open={expanded[stage]}>
         <summary onclick={revealSummary}><span class="work-group__badge" aria-hidden="true">{@html workBadgeSvg(stage)}</span><span><span class="work-group__title">{NEXT_REPORT[stage].title}</span><span class="work-group__note">{NEXT_REPORT[stage].note}</span></span><span class="work-group__count">{list.length}</span></summary>
         {@render rows(list, false)}
       </details>
@@ -141,7 +141,7 @@
       {@render rows(waitingRows, false)}
     </details>
   {/if}
-  {#if state.stageFilter === null || state.stageFilter === WORK_DONE}
+  {#if survey.stageFilter === null || survey.stageFilter === WORK_DONE}
     <details class="work-group is-done" bind:open={expanded[WORK_DONE]}>
       <summary onclick={revealSummary}><span class="work-group__badge" aria-hidden="true">{@html workBadgeSvg(WORK_DONE)}</span><span><span class="work-group__title">Terpasang</span><span class="work-group__note">Pemasangan lengkap</span></span><span class="work-group__count">{groups.done.length}</span></summary>
       {#if groups.done.length}{@render rows(groups.done, true)}{:else}<p class="work-group__empty">Belum ada titik terpasang.</p>{/if}

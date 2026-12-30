@@ -6,8 +6,7 @@
   // "Hari ini" under the province total: how many steps were recorded today and, on tap, each of them, newest first.
   // A unit dug and poured on one day takes two rows, so the rows are keyed by unit and time, not unit alone.
   // A row opens its unit on the map, as a list row does. Sidebar renders this only when the feed names any.
-  // Repairs of flagged stages come under their own title and never in the chip's count: they move no unit forward
-  // until Admin Survey verifies them. On a day with nothing else the chip counts them, or nothing would open the list.
+  // Repairs count as daily activity under their own title. Verification still governs physical progress.
   // `state` is renamed here: a prop called state would shadow the $state rune this component needs.
   let { state: survey, list, repairs = [] }: { state: SurveyState; list: readonly TodayUnit<SurveyPoint>[]; repairs?: readonly TodayUnit<SurveyPoint>[] } = $props();
   let button = $state<HTMLButtonElement>(), panel = $state<HTMLDivElement>();
@@ -17,7 +16,7 @@
   const native = typeof HTMLElement !== 'undefined' && Object.prototype.hasOwnProperty.call(HTMLElement.prototype, 'popover');
   const day = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   const clock = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  const count = $derived(list.length ? `${list.length} hari ini` : `${repairs.length} perbaikan`);
+  const count = $derived(`${list.length + repairs.length} hari ini`);
   const icon = $derived(list.length ? TODAY_ARROW : workBadgeSvg(FINISHING));
   const WIDTH = 340, GUTTER = 12;
   // Under the chip, right edges lined up, kept inside the window. Placed before it shows (beforetoggle), so it never

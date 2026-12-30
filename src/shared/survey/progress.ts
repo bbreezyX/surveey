@@ -37,19 +37,18 @@ function stageLists(value: unknown, key: 'pending' | 'repairs'): SurveyPending {
 export function reportedRepairs(findings: readonly number[] | undefined, repairs: readonly number[] | undefined, pending: readonly number[] | undefined): number[] {
   return (findings ?? []).filter(stage => repairs?.includes(stage) || pending?.includes(stage));
 }
-// Steps esdm.cloud recorded since midnight WIB, one row per action (ms since epoch), as its field history counts
-// reports: a point dug and poured on one day is two rows, so "hari ini" matches the "6 laporan" staff see there.
+// Latest accepted activity per point and stage since midnight WIB, including repeat photos (ms since epoch).
 // `todayStages` lists them; a feed from before it has only `today`, one furthest stage per unit, read as one row each.
 // The day is cut on esdm.cloud, so every reader shares one calendar; a feed with neither reads empty.
-export interface SurveyTodayEntry { nomor: string; stage: number; at: number }
+export interface SurveyTodayEntry { nomor: string; stage: number; at: number; repeat?: boolean }
 export type SurveyToday = readonly SurveyTodayEntry[];
 export function parseToday(value: unknown): SurveyToday {
   const today: SurveyTodayEntry[] = [];
   const feed = (value && typeof value === 'object' ? value : {}) as { today?: unknown; todayStages?: unknown };
   const read = (nomor: unknown, entry: unknown) => {
-    const { stage, at } = (entry && typeof entry === 'object' ? entry : {}) as { stage?: unknown; at?: unknown };
+    const { stage, at, repeat } = (entry && typeof entry === 'object' ? entry : {}) as { stage?: unknown; at?: unknown; repeat?: unknown };
     const time = typeof at === 'string' ? Date.parse(at) : NaN;
-    if (typeof nomor === 'string' && nomor && Number.isInteger(stage) && (stage as number) >= 1 && (stage as number) <= 4 && Number.isFinite(time)) today.push({ nomor, stage: stage as number, at: time });
+    if (typeof nomor === 'string' && nomor && Number.isInteger(stage) && (stage as number) >= 1 && (stage as number) <= 4 && Number.isFinite(time)) today.push({ nomor, stage: stage as number, at: time, ...(repeat === true && { repeat }) });
   };
   if (Array.isArray(feed.todayStages)) for (const entry of feed.todayStages) read((entry as { nomor?: unknown } | null)?.nomor, entry);
   else if (feed.today && typeof feed.today === 'object') for (const [nomor, entry] of Object.entries(feed.today)) read(nomor, entry);
@@ -187,22 +186,32 @@ export function waitingByRegion(units: readonly (ProgressUnit & { kabupaten: str
   for (const name of counts.keys()) if (!names.includes(name)) names.push(name);
   return names.map(kabupaten => ({ kabupaten, count: counts.get(kabupaten)! }));
 }
-// "Hari ini" in the progress view: every step recorded today on an official unit, newest first, with counts per step
-// and per kabupaten. While a stage filter is on, the kabupaten counts keep that stage's steps only, as the cells do.
+// The same stage can appear in both feeds when a finding opens or closes during the day.
+// Count the latest activity once, keeping repair rows apart from normal reports in the popover.
 export interface TodayUnit<T> { unit: T; step: number; at: number }
-export function todayTally<T extends ProgressUnit & { kabupaten: string }>(units: readonly T[], today: SurveyToday | null, filter: StageFilter | null = null) {
-  const list: TodayUnit<T>[] = [], steps = [0, 0, 0, 0, 0], byRegion = new Map<string, number>();
-  if (!today?.length) return { list, steps, byRegion };
+export function todayTally<T extends ProgressUnit & { kabupaten: string }>(units: readonly T[], today: SurveyToday | null, filter: StageFilter | null = null, repairsToday: SurveyToday | null = null) {
+  const list: TodayUnit<T>[] = [], repairs: TodayUnit<T>[] = [], steps = [0, 0, 0, 0, 0], byRegion = new Map<string, number>();
+  const latest = new Map<string, { entry: SurveyTodayEntry; repair: boolean }>();
+  for (const [entries, repair] of [[today, false], [repairsToday, true]] as const) {
+    for (const entry of entries ?? []) {
+      const key = `${entry.nomor}|${entry.stage}`;
+      if (entry.at >= (latest.get(key)?.entry.at ?? -Infinity)) latest.set(key, { entry, repair });
+    }
+  }
   const byNomor = new Map(units.map(unit => [unit.nomor, unit]));
-  for (const entry of today) {
+  for (const { entry, repair } of latest.values()) {
     const unit = byNomor.get(entry.nomor);
     if (!unit || unit.cadangan) continue;
     const step = workStep(entry.stage);
-    list.push({ unit, step, at: entry.at }); steps[step]++;
-    if (filter === null || filter === step) byRegion.set(unit.kabupaten, (byRegion.get(unit.kabupaten) ?? 0) + 1);
+    const held = entry.repeat && step > recognized(4, unit.findings ?? [], !!unit.repair);
+    const rows = repair || held ? repairs : list;
+    rows.push({ unit, step, at: entry.at });
+    const group = repair || held ? (unit.findings?.length ? HELD : unit.repair ? REPAIR : step) : step;
+    steps[group] = (steps[group] ?? 0) + 1;
+    if (filter === null || filter === group) byRegion.set(unit.kabupaten, (byRegion.get(unit.kabupaten) ?? 0) + 1);
   }
-  list.sort((a, b) => b.at - a.at);
-  return { list, steps, byRegion };
+  for (const rows of [list, repairs]) rows.sort((a, b) => b.at - a.at);
+  return { list, repairs, steps, byRegion };
 }
 // "Moved today", whatever the stage: ink-blue with an up arrow, since green on this map means terpasang.
 export const TODAY_ARROW = '<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M6 10V2.5M2.6 5.6 6 2.2l3.4 3.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';

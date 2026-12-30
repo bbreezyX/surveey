@@ -854,6 +854,27 @@ test('a repair reported for one stage marks that stage and leaves the others to 
   for (const cell of await cells.all()) expect(await cell.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
+test('today counts Kemantan Mudik repeat reports once per stage at their latest WIB time', async ({ page }) => {
+  const prefix = 'KERINCI-AIR HANGAT TIMUR-KEMANTAN MUDIK-';
+  const two = prefix + '002', four = prefix + '004';
+  await page.route('**/api/public/survey-progress*', route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' },
+    json: { stages: { [two]: 1, [four]: 1 }, todayStages: [
+      { nomor: two, stage: 1, repeat: true, at: '2026-12-30T08:44:19Z' },
+      { nomor: four, stage: 1, repeat: true, at: '2026-12-30T08:41:52Z' },
+      { nomor: two, stage: 1, at: '2026-12-30T03:00:00Z' },
+    ] },
+  }));
+  await page.goto('/');
+  await page.locator('.list-mode').getByRole('button', { name: /^Progres/ }).click();
+  const chip = page.locator('button.today-chip');
+  await expect(chip).toHaveText('2 hari ini');
+  await expect(page.locator('.progress-cell[data-region="Kab. Kerinci"] .today-chip')).toHaveText('2 hari ini');
+  await chip.click();
+  await expect(page.locator('.today-row time')).toHaveText([/15[.:]44/, /15[.:]41/]);
+  await expect(page.locator('.today-row b')).toHaveText([/Titik 002 Kemantan Mudik/i, /Titik 004 Kemantan Mudik/i]);
+});
+
 for (const onlyRepairs of [false, true]) test(`today's list keeps repairs apart from new stages${onlyRepairs ? ', and opens when only repairs came in' : ''}`, async ({ page }) => {
   const built = 'KOTA JAMBI-DANAU TELUK-TANJUNG RADEN-007', fixed = 'KOTA JAMBI-ALAM BARAJO-BAGAN PETE-001';
   const at = new Date().toISOString();
@@ -864,7 +885,7 @@ for (const onlyRepairs of [false, true]) test(`today's list keeps repairs apart 
   await page.goto('/');
   await page.locator('.list-mode').getByRole('button', { name: /^Progres/ }).click();
   const chip = page.locator('button.today-chip');
-  await expect(chip).toHaveText(onlyRepairs ? '1 perbaikan' : '1 hari ini');
+  await expect(chip).toHaveText(onlyRepairs ? '1 hari ini' : '2 hari ini');
   await chip.click();
   await expect(page.locator('.today-pop__title')).toHaveText(onlyRepairs ? ['Perbaikan hari ini'] : ['Progres hari ini', 'Perbaikan hari ini']);
   const row = page.locator('.today-row').last();

@@ -169,7 +169,8 @@ export function createSurveyState(initial: SurveyDataset, memory: WorkMemory = {
     get today() {
       if (!today || !held.length) return today;
       const limits = new Map(held.map(p => [p.nomor, recognized(4, p.findings ?? [], !!p.repair)]));
-      return today.filter(entry => entry.stage <= (limits.get(entry.nomor) ?? 4));
+      // A repeat is activity even while the original stage is held for verification.
+      return today.filter(entry => entry.repeat || entry.stage <= (limits.get(entry.nomor) ?? 4));
     }, set today(value: SurveyToday | null) { today = value; },
     get repairsToday() { return repairsToday; }, set repairsToday(value: SurveyToday | null) { repairsToday = value; },
     // The report the open point's card confirms with a tick, once the feed holds it; gone when the card closes.
