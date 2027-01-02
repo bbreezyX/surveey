@@ -1,4 +1,7 @@
-from django.test import TestCase
+from datetime import timedelta
+
+from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from .domain import Problem
 from .models import Account, AuditEvent, Finding, Point
@@ -120,3 +123,70 @@ class FindingTests(TestCase):
         self.actor.role = 'editor'
         with self.assertRaises(Problem):
             point_list_payload(request)
+
+
+@override_settings(ESDM_SYNC_TOKEN='shared-test-token')
+class RepairedFindingTests(TestCase):
+    """energytech.id accepts a repair and closes its stage here, without a second verification."""
+    url = '/admin/api/findings/repaired'
+
+    def setUp(self):
+        self.actor = Account.objects.create(username='test', role='publisher')
+        self.point = Point.objects.create(nomor='KERINCI-SIULAK-UJI-001', state={'status': ''})
+        self.open([1, 2])
+
+    def open(self, stages):
+        change_findings(self.actor, [{'id': str(self.point.pk), 'revision': 1, 'finding': 0}], stages, 'Kedalaman kurang', False)
+
+    def send(self, stage, minutes=1, token='shared-test-token', **changes):
+        item = {'point': str(self.point.pk), 'stage': stage,
+                'captured_at': (timezone.now() + timedelta(minutes=minutes)).isoformat(), **changes}
+        headers = {'HTTP_AUTHORIZATION': f'Bearer {token}'} if token else {}
+        return self.client.post(self.url, {'items': [item]}, content_type='application/json', **headers)
+
+    def test_accepted_stage_closes_and_the_others_stay_held(self):
+        result = self.send(1)
+        self.assertEqual((result.status_code, result.json()), (200, {'closed': [{'point': str(self.point.pk), 'stages': [1]}]}))
+        self.assertEqual(list(Finding.objects.values_list('stages', 'reason')), [([2], 'Kedalaman kurang')])
+        event = AuditEvent.objects.get(action='finding.resolved')
+        self.assertEqual((event.actor, event.before['stages'], event.after['stages'], event.reason),
+                         (None, [1, 2], [2], 'Perbaikan diterima di energytech.id'))
+        # Sent again, as every later accept does: nothing changes and nothing is logged.
+        self.assertEqual(self.send(1).json(), {'closed': []})
+        self.assertEqual(AuditEvent.objects.filter(action='finding.resolved').count(), 1)
+        # The stored finding is newer than this photo, but the Temuan itself is older.
+        opened = AuditEvent.objects.get(action='finding.opened').created_at
+        self.assertEqual(self.send(2, captured_at=opened.isoformat()).json()['closed'][0]['stages'], [2])
+        self.assertFalse(Finding.objects.exists())
+        self.assertIsNone(AuditEvent.objects.filter(action='finding.resolved').latest('pk').after)
+
+    def test_photo_taken_before_the_finding_does_not_close_it(self):
+        self.assertEqual(self.send(1, minutes=-5).json(), {'closed': []})
+        self.assertEqual(Finding.objects.get().stages, [1, 2])
+
+    def test_reopened_finding_ignores_the_earlier_repair(self):
+        captured = timezone.now().isoformat()
+        self.send(1, captured_at=captured)
+        self.send(2, captured_at=captured)
+        self.open([1])
+        self.assertEqual(self.send(1, captured_at=captured).json(), {'closed': []})
+        self.assertEqual(Finding.objects.get().stages, [1])
+
+    def test_needs_the_shared_token(self):
+        for token in (None, 'wrong', 'é'):
+            self.assertEqual(self.send(1, token=token).status_code, 401)
+        with override_settings(ESDM_SYNC_TOKEN=''):
+            self.assertEqual(self.send(1, token='').status_code, 503)
+        self.assertEqual(self.client.get(self.url, HTTP_AUTHORIZATION='Bearer shared-test-token').status_code, 405)
+        # The token opens this one route, not the rest of the admin API.
+        self.assertEqual(self.client.get('/admin/api/points', HTTP_AUTHORIZATION='Bearer shared-test-token').status_code, 401)
+        self.assertEqual(Finding.objects.get().stages, [1, 2])
+
+    def test_rejects_malformed_items(self):
+        for changes in ({'stage': 5}, {'stage': True}, {'captured_at': 'kemarin'}, {'captured_at': '2027-01-02T10:00:00'},
+                        {'captured_at': 7}, {'point': 'x'}, {'extra': 1}):
+            self.assertEqual(self.send(**{'stage': 1, **changes}).status_code, 400, changes)
+        self.assertEqual(Finding.objects.get().stages, [1, 2])
+
+    def test_unknown_point_is_ignored(self):
+        self.assertEqual(self.send(1, point='00000000-0000-4000-8000-000000000000').json(), {'closed': []})

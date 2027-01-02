@@ -9,6 +9,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.db import transaction, IntegrityError
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from delivery.models import Publication, ActivePublication, PublishedMedia, MediaGrant
 from delivery import storage
 from .models import Point, Draft, Photo, Observation, ObservationEvidence, Revision, AuditEvent
@@ -599,6 +600,59 @@ def change_findings(actor, items, stages, reason, resolve):
         Finding.objects.filter(pk__in=[f.pk for f in existing.values()]).delete()
     Finding.objects.bulk_create(held)
     AuditEvent.objects.bulk_create(events)
+
+
+@transaction.atomic
+def close_repaired_findings(items):
+    """Close each stage whose repair energytech.id accepted; its review replaces a second verification here.
+
+    Only a photo taken after the Temuan was opened counts, so a reopened one waits for a new repair. Items that
+    match no open stage are ignored: energytech.id sends its accepted repairs again until they are closed.
+    """
+    from .models import Finding
+
+    if not isinstance(items, list) or not 1 <= len(items) <= 500:
+        raise Problem('Kirim 1–500 perbaikan.')
+    repairs = {}
+    for item in items:
+        if not isinstance(item, dict) or set(item) != {'point', 'stage', 'captured_at'}:
+            raise Problem('Data perbaikan tidak valid.')
+        if type(item['stage']) is not int or item['stage'] not in range(1, 5):
+            raise Problem('Tahap perbaikan tidak valid.')
+        try:
+            captured = parse_datetime(item['captured_at'])
+        except (TypeError, ValueError):
+            captured = None
+        if captured is None or timezone.is_naive(captured):
+            raise Problem('Waktu foto tidak valid.')
+        repairs.setdefault(identifier(item['point']), []).append((item['stage'], captured))
+    points = list(Point.objects.select_for_update().filter(pk__in=repairs).order_by('pk'))
+    existing = {f.point_id: f for f in Finding.objects.filter(point__in=points)}
+    # A partly closed finding is stored anew, so its own date is not when the Temuan was opened.
+    opened = {event.target: event.created_at for event in AuditEvent.objects.filter(
+        action='finding.opened', target__in=[str(pk) for pk in existing]).order_by('pk')}
+    events, held, closed = [], [], []
+    for point in points:
+        current = existing.get(point.pk)
+        if not current:
+            continue
+        since = opened.get(str(point.pk), current.created_at)
+        repaired = {stage for stage, captured in repairs[str(point.pk)] if captured >= since}
+        done = [stage for stage in current.stages if stage in repaired]
+        if not done:
+            continue
+        remaining = [stage for stage in current.stages if stage not in done]
+        if remaining:
+            held.append(Finding(point=point, stages=remaining, reason=current.reason))
+        events.append(AuditEvent(actor=None, target=str(point.pk), reason='Perbaikan diterima di energytech.id',
+            action='finding.resolved',
+            before={'nomor': point.nomor, 'stages': current.stages, 'reason': current.reason},
+            after={'nomor': point.nomor, 'stages': remaining} if remaining else None))
+        closed.append({'point': str(point.pk), 'stages': done})
+    Finding.objects.filter(point_id__in=[row['point'] for row in closed]).delete()
+    Finding.objects.bulk_create(held)
+    AuditEvent.objects.bulk_create(events)
+    return closed
 
 
 def installed_numbers():

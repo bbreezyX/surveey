@@ -68,7 +68,8 @@ class AdminBoundary:
             response = HttpResponseNotFound()
         else:
             relative = path[len('/admin'):] if path.startswith('/admin/') else '/'
-            if (relative not in ('/', '/login', '/logout') and not request.user.is_authenticated
+            # energytech.id has no session: the repaired route checks its bearer token itself.
+            if (relative not in ('/', '/login', '/logout', '/api/findings/repaired') and not request.user.is_authenticated
                     and not (request.method == 'GET' and relative.startswith('/assets/')
                         and relative[len('/assets/'):] in login_assets()['names'])):
                 response = JsonResponse({'error': 'Silakan masuk terlebih dahulu.'}, status=401)

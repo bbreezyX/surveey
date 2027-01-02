@@ -1,3 +1,4 @@
+import hmac
 import json
 import mimetypes
 import re
@@ -16,6 +17,7 @@ from django.http import JsonResponse, HttpResponse, FileResponse, HttpResponseRe
 from django.middleware.csrf import get_token
 from django.shortcuts import render
 from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 from delivery import storage
@@ -629,6 +631,22 @@ def findings(request):
     data = body(request, ['items', 'stages', 'reason', 'resolve'])
     services.change_findings(request.user, **data)
     return response({'changed': len(data['items'])})
+
+
+@csrf_exempt
+@require_http_methods(['POST'])
+def repaired_findings(request):
+    """Called by energytech.id, not by a signed-in admin: the shared ESDM_SYNC_TOKEN is its only credential."""
+    token = settings.ESDM_SYNC_TOKEN
+    if not token:
+        return response({'error': 'ESDM_SYNC_TOKEN belum diatur.'}, 503)
+    given = request.headers.get('Authorization', '')
+    if not hmac.compare_digest(given.encode(), f'Bearer {token}'.encode()):
+        return response({'error': 'Akses tidak diizinkan.'}, 401)
+    try:
+        return response({'closed': services.close_repaired_findings(body(request, ['items'])['items'])})
+    except Problem as error:
+        return response({'error': error.message}, error.status)
 
 
 @api(['POST'])

@@ -6,6 +6,7 @@ admin_patterns = [
     path('assets/<str:filename>', views.asset), path('api/session', views.session), path('api/bootstrap', views.bootstrap),
     path('api/points/repairs', views.repairs),
     path('api/points/findings', views.findings),
+    path('api/findings/repaired', views.repaired_findings),
     path('api/points', views.points), path('api/points/map', views.point_map), path('api/points/renumber', views.renumber), path('api/points/batch-archive', views.batch_archive), path('api/points/next-nomor', views.next_nomor), path('api/points/<uuid:point_id>', views.point_detail),
     path('api/points/<uuid:point_id>/restorations', views.restore),
     path('api/points/<uuid:point_id>/publish', views.publish_point),
